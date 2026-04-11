@@ -1,12 +1,18 @@
 import numpy as np
 import pandas as pd
 
-def get_narx1_data(n=1000, var=1, split=0.8):
+# Note general:
+# sim of u pas terrible, à revoir comment bien les simuler
+# peu lisible, voir ou c'est refactorisable
+
+# Generate data for the first NARX Pilot, specifying the variance for the white noise and the split between train/test data
+def get_narx1_data(var=1, split=0.8):
     if split < 0 or split > 1:
         raise ValueError("split should be between 0 and 1")
     if var < 0:
         raise ValueError("var should be larger than 0")
     lag = 1
+    n = 1000
     # White Noise
     wn1 = np.random.normal(0, var, n)
     wn2 = np.random.normal(0, var, n)
@@ -28,15 +34,18 @@ def get_narx1_data(n=1000, var=1, split=0.8):
     Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
     return Ytr, Yts, Utr, Uts
 
-def normalize(x):
+# Rescale data point between [0,1] -> usefull to avoid run overflow in the second NARX (multiplication by 5 factors + exp(2))
+def rescale(x):
     return x / (1 + abs(x))
 
-def get_narx2_data(n=1000, var=1, split=0.8):
+# Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
+def get_narx2_data(var=1, split=0.8):
     if split < 0 or split > 1:
         raise ValueError("split should be between 0 and 1")
     if var < 0:
         raise ValueError("var should be larger than 0")
     lag = 2
+    n = 1000
     # White Noise
     wn1 = np.random.normal(0, var, n)
     wn2 = np.random.normal(0, var, n)
@@ -50,13 +59,13 @@ def get_narx2_data(n=1000, var=1, split=0.8):
     # Dual Output
     y1, y2 = np.zeros(n + lag), np.zeros(n + lag)
     for t in range(lag, n - lag):  # to refactor
-        num_y1_l = [normalize(y1[t]), normalize(y1[t - 1]), normalize(y1[t - 2]), normalize(y1[t - 2] - 1), normalize(u2[t - 1])]
-        num_y1 = np.prod(num_y1_l) + normalize(u2[t])
+        num_y1_l = [rescale(y1[t]), rescale(y1[t - 1]), rescale(y1[t - 2]), rescale(y1[t - 2] - 1), rescale(u2[t - 1])]
+        num_y1 = np.prod(num_y1_l) + rescale(u2[t])
         den_y1 = 1 + y2[t - 1] ** 2 + y2[t - 2]** 2  # run overflow, exploding value -> normalize denominator?
         y1[t + 1] = num_y1 / den_y1 + wn1[t + 1]
 
-        num_y2_l = [normalize(y2[t]), normalize(y2[t - 1]), normalize(y2[t - 2]), normalize(y2[t - 2] - 1), normalize(u1[t - 1])]
-        num_y2 = np.prod(num_y2_l) + normalize(u1[t])
+        num_y2_l = [rescale(y2[t]), rescale(y2[t - 1]), rescale(y2[t - 2]), rescale(y2[t - 2] - 1), rescale(u1[t - 1])]
+        num_y2 = np.prod(num_y2_l) + rescale(u1[t])
         den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
         y2[t + 1] = num_y2 / den_y2 + wn2[t + 1]
 

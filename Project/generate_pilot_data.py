@@ -21,7 +21,7 @@ def get_narx1_data(var=1, split=0.8):
     sigma = 0.4
     u = np.random.normal(mu, sigma, n + lag)  # need refinement, cf: exploration
     # Dual Output
-    y1, y2 = np.zeros(n + lag), np.zeros(n + lag)
+    y1, y2 = np.zeros(n + lag), np.zeros(n + lag) #pre-populate the arrays
     for t in range(lag, n - lag):
         y1[t + 1] = (0.5 * y2[t - 1]) + np.sin(y2[t]) + 0.3 * u[t - 1] + wn1[t + 1]
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
@@ -57,7 +57,7 @@ def get_narx2_data(var=1, split=0.8):
     u1, u2 = np.random.normal(mu1, sigma1, n + lag), np.random.normal(mu2, sigma2,
                                                                       n + lag)  # need refinement, cf: exploration
     # Dual Output
-    y1, y2 = np.zeros(n + lag), np.zeros(n + lag)
+    y1, y2 = np.zeros(n + lag), np.zeros(n + lag) #pre-populate the arrays
     for t in range(lag, n - lag):  # to refactor
         num_y1_l = [rescale(y1[t]), rescale(y1[t - 1]), rescale(y1[t - 2]), rescale(y1[t - 2] - 1), rescale(u2[t - 1])]
         num_y1 = np.prod(num_y1_l) + rescale(u2[t])

@@ -11,7 +11,7 @@ def get_narx1_data(var=1, split=0.8):
         raise ValueError("split should be between 0 and 1")
     if var < 0:
         raise ValueError("var should be larger than 0")
-    lag = 1
+    max_lag = 1
     n = 1000
     # White Noise
     wn1 = np.random.normal(0, var, n)
@@ -19,10 +19,10 @@ def get_narx1_data(var=1, split=0.8):
     # Single Input (à revoir)
     mu = 0
     sigma = 0.4
-    u = np.random.normal(mu, sigma, n + lag)  # need refinement, cf: exploration
+    u = np.random.normal(mu, sigma, n + max_lag)  # need refinement, cf: exploration
     # Dual Output
-    y1, y2 = np.zeros(n + lag), np.zeros(n + lag) #pre-populate the arrays
-    for t in range(lag, n - lag):
+    y1, y2 = np.zeros(n + max_lag), np.zeros(n + max_lag) #pre-populate the arrays
+    for t in range(max_lag, n - max_lag):
         y1[t + 1] = (0.5 * y2[t - 1]) + np.sin(y2[t]) + 0.3 * u[t - 1] + wn1[t + 1]
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
     Y = list(zip(y1, y2))

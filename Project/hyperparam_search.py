@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from scipy.signal import correlate, medfilt
 import matplotlib.pyplot as plt
-
+from itertools import product
 
 # Partial auto-correlation function for output
 def lag_estimation(x):
@@ -11,8 +11,10 @@ def lag_estimation(x):
     cut = 0.1
     lag_hat = sum(1 for v in values if v > cut)-1 #count first value above cut minus 1 to remove PACF with itself at lag 0
     # could have a proper value for cutoff based on value outside IC of Z?
-    lag_range = [int(lag_hat-0.25*lag_hat),int(lag_hat+0.25*lag_hat)] #arbitraire et peu robuste si order >>
-    return lag_hat, lag_range
+    lag_low = int(lag_hat-0.25*lag_hat)
+    lag_high = int(lag_hat+0.25*lag_hat) #arbitraire et peu robuste si order >>
+    lag_range = list(range(lag_low,lag_high+1))
+    return lag_hat, lag_low,lag_high
 
 # Cross-correlation function for the input y1/u and y2/u
 # def delay_estimation(x,y):
@@ -39,3 +41,33 @@ def delay_estimation(u,y, k = 5): # pas certains de ce que je fais
     plt.axvline(delay,color='r')
     plt.show()
     return delay
+
+def dict_iter(d):
+    for v in product(*d.values()):
+            yield dict(zip(d.keys(), v))
+
+def grid_param(y,u,max_poly_d=2):
+    if max_poly_d > 5:
+        raise ValueError("risk of overfitting")
+    if len(u) != len(y):
+        raise ValueError("input and output must have same length")
+
+    hyperparam_dict = {}
+    poly_d = range(0,max_poly_d+1) #to include max poly in the iteration
+    hyperparam_dict["poly_d"] = poly_d
+
+    for i in range(0,len(list(y))):
+        lag,low,high = lag_estimation(y[i])
+        lag_range = range(low,high+1)
+        hyperparam_dict["lag_ytr{}".format(i)]= lag_range
+
+    for j in range(0,len(list(u))):
+        lag,low,high = lag_estimation(u[j])
+        lag_range = range(low,high+1)
+        hyperparam_dict["lag_utr{}".format(j)]= lag_range
+
+    param_grid = []
+    for param in dict_iter(hyperparam_dict):
+        param_grid.append(param)
+
+    return param_grid

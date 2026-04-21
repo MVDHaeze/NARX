@@ -78,3 +78,27 @@ def get_narx2_data(var=1, split=0.8):
         cutoff_p:]  # Needed, cannot using train_test_spli from sk due to the temporal nature of the data
     Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
     return Ytr, Yts, Utr, Uts
+
+def get_matrix_lagged(y, u, y_lag, u_lag):
+    y = y.to_numpy()
+    u = u.to_numpy()
+    n = len(y) # 801
+    max_lag = max(y_lag, u_lag) # 2 ou 3 par ex
+
+    u_lagged = []
+    y_lagged = []
+
+    for k in range(max_lag, n):
+        row = []
+        for l in range(1,y_lag + 1):
+            y_obs = k-l
+            row.extend(y[y_obs,:])
+
+        for m in range(1,u_lag + 1):
+            u_obs = k - m
+            row.extend(u[u_obs,:])
+
+        u_lagged.append(row)
+        y_lagged.append(y[k])
+
+    return np.array(u_lagged), np.array(y_lagged)

@@ -4,6 +4,11 @@ import numpy as np
 from scipy.signal import correlate, medfilt
 import matplotlib.pyplot as plt
 from itertools import product
+from generate_pilot_data import get_matrix_lagged
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_squared_error
+from sklearn.preprocessing import PolynomialFeatures
+from measures import get_aic
 
 # Partial auto-correlation function for output
 def lag_estimation(x):
@@ -71,3 +76,24 @@ def grid_param(y,u,max_poly_d=2):
         param_grid.append(param)
 
     return param_grid
+
+#%%
+def search_best(y, u, max_poly_d=2):
+    grid_list = grid_param(y,u,max_poly_d)
+    count = 1
+    aic_grid_df = pd.DataFrame(columns = ["parameters","aic","mse"])
+    for config in grid_list:
+        max_y_lag = max(config["lag_ytr0"], config["lag_ytr1"])
+        max_u_lag = max(config["lag_utr0"], config["lag_utr0"])
+        u_lagged, y_lagged = get_matrix_lagged(y, u, max_y_lag, max_u_lag)
+        poly_adj = PolynomialFeatures(degree=config["poly_d"])
+        y_fit_poly = poly_adj.fit_transform(y_lagged)
+        model = Ridge(alpha=500).fit(y_fit_poly,y_lagged)
+        y_pred = model.predict(y_fit_poly)
+
+        mse = mean_squared_error(y_lagged, y_pred)
+        par = y_fit_poly.shape[1]
+        aic_val = get_aic(y_lagged, y_pred, par)
+        aic_grid_df.loc[count] = [config,aic_val,mse]
+        count += 1
+    return aic_grid_df

@@ -69,7 +69,7 @@ def grid_param(y,u,max_poly_d=2, max_lag=4):
         if lag != 0:
             lag_range = range(low,high+1)
             hyperparam_dict["lag_ytr{}".format(i)]= lag_range
-        else:
+        else: #generate arbitrary grid of lags if the estimation is zero
             lag_range = range(max_lag)
             hyperparam_dict["lag_ytr{}".format(i)] = lag_range
     for j in range(0,len(list(u))):
@@ -77,7 +77,7 @@ def grid_param(y,u,max_poly_d=2, max_lag=4):
         if lag != 0:
             lag_range = range(low,high+1)
             hyperparam_dict["lag_utr{}".format(j)]= lag_range
-        else:
+        else: #generate arbitrary grid of lags if the estimation is zero
             lag_range = range(max_lag)
             hyperparam_dict["lag_utr{}".format(j)] = lag_range
 

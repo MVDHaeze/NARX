@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from sklearn.preprocessing import StandardScaler
 
 # Note general:
 # sim of u pas terrible, à revoir comment bien les simuler
@@ -32,10 +33,12 @@ def get_narx1_data(var=1, split=0.8):
     Ytr, Yts = df_Y.loc[:cutoff_p], df_Y.loc[
         cutoff_p:]  # Needed, cannot using train_test_split from sk due to the temporal nature of the data
     Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
+
     return Ytr, Yts, Utr, Uts
 
-# Rescale data point between [0,1] -> usefull to avoid run overflow in the second NARX (multiplication by 5 factors + exp(2)) # plutot normaliser?
-def rescale(x):
+# Rescale data point between [-1,1] -> usefull to avoid run overflow in the second NARX (multiplication by 5 factors + exp(2)) # plutot normaliser?
+# Softsign or tanh?
+def softsign_transform(x):
     return x / (1 + abs(x))
 
 # Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
@@ -57,15 +60,17 @@ def get_narx2_data(var=1, split=0.8):
     u1, u2 = np.random.normal(mu1, sigma1, n + lag), np.random.normal(mu2, sigma2,
                                                                       n + lag)  # need refinement, cf: exploration
     # Dual Output
-    y1, y2 = np.zeros(n + lag), np.zeros(n + lag) #pre-populate the arrays
+    y1, y2 = np.zeros(n + lag), np.zeros(n + lag)  # pre-populate the arrays
     for t in range(lag, n - lag):  # to refactor
-        num_y1_l = [rescale(y1[t]), rescale(y1[t - 1]), rescale(y1[t - 2]), rescale(y1[t - 2] - 1), rescale(u2[t - 1])]
-        num_y1 = np.prod(num_y1_l) + rescale(u2[t])
-        den_y1 = 1 + y2[t - 1] ** 2 + y2[t - 2]** 2  # run overflow, exploding value -> normalize denominator?
+        num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
+        num_y1_l = list(map(lambda x: softsign_transform(x), num_y1_l))
+        num_y1 = (np.prod(num_y1_l) + u2[t])
+        den_y1 = 1 + y2[t - 1] ** 2 + y2[t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num
         y1[t + 1] = num_y1 / den_y1 + wn1[t + 1]
 
-        num_y2_l = [rescale(y2[t]), rescale(y2[t - 1]), rescale(y2[t - 2]), rescale(y2[t - 2] - 1), rescale(u1[t - 1])]
-        num_y2 = np.prod(num_y2_l) + rescale(u1[t])
+        num_y2_l = [y2[t], y2[t - 1], y2[t - 2], y2[t - 2] - 1, u1[t - 1]]
+        num_y2_l = list(map(lambda x: softsign_transform(x), num_y2_l))
+        num_y2 = (np.prod(num_y2_l) + u1[t])
         den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
         y2[t + 1] = num_y2 / den_y2 + wn2[t + 1]
 

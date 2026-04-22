@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from scipy.signal import correlate, medfilt
 import matplotlib.pyplot as plt
-from itertools import product, takewhile
+from itertools import product
 from generate_pilot_data import get_matrix_lagged
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_squared_error
@@ -14,7 +14,7 @@ from measures import get_aic
 def lag_estimation(x):
     values = pacf(x)[1:] #PACF always = 1 at lag 0 -> exclusion
     cut = 2/np.sqrt(len(x)) # for WN, IC @95% lies within +-2/sqrt(length of the ts x)
-    lag_hat = 0 # count values while outside IC (best way to do? ifelse? while? itertools?)
+    lag_hat = 0 # count values while outside IC (best way to do from a CS pov? ifelse? while? itertools?)
     for v in values:
         if abs(v) > cut:
             lag_hat += 1

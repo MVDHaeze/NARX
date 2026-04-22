@@ -34,7 +34,7 @@ def get_narx1_data(var=1, split=0.8):
     Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
     return Ytr, Yts, Utr, Uts
 
-# Rescale data point between [0,1] -> usefull to avoid run overflow in the second NARX (multiplication by 5 factors + exp(2))
+# Rescale data point between [0,1] -> usefull to avoid run overflow in the second NARX (multiplication by 5 factors + exp(2)) # plutot normaliser?
 def rescale(x):
     return x / (1 + abs(x))
 

@@ -3,22 +3,25 @@ import pandas as pd
 import numpy as np
 from scipy.signal import correlate, medfilt
 import matplotlib.pyplot as plt
-from itertools import product
+from itertools import product, takewhile
 from generate_pilot_data import get_matrix_lagged
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import PolynomialFeatures
 from measures import get_aic
 
-# Partial auto-correlation function for output
+# Partial auto-correlation function for lag estimation
 def lag_estimation(x):
-    values = pacf(x)
-    cut = 0.1
-    lag_hat = sum(1 for v in values if v > cut)-1 #count first value above cut minus 1 to remove PACF with itself at lag 0
-    # could have a proper value for cutoff based on value outside IC of Z?
-    lag_low = int(lag_hat-0.25*lag_hat)
-    lag_high = int(lag_hat+0.25*lag_hat) #arbitraire et peu robuste si order >>
-    lag_range = list(range(lag_low,lag_high+1))
+    values = pacf(x)[1:] #PACF always = 1 at lag 0 -> exclusion
+    cut = 2/np.sqrt(len(x)) # for WN, IC @95% lies within +-2/sqrt(length of the ts x)
+    lag_hat = 0 # count values while outside IC (best way to do? ifelse? while? itertools?)
+    for v in values:
+        if abs(v) > cut:
+            lag_hat += 1
+        else:
+            break
+    lag_low = int(np.floor(lag_hat-cut*lag_hat)) # reuse of the cut treshold (no objective reason except it is already computed)
+    lag_high = int(np.ceil(lag_hat+cut*lag_hat)) #bigger range with ceil/floor than simply closest integers
     return lag_hat, lag_low,lag_high
 
 # Cross-correlation function for the input y1/u and y2/u

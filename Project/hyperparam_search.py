@@ -54,7 +54,7 @@ def dict_iter(d):
     for v in product(*d.values()):
             yield dict(zip(d.keys(), v))
 
-def grid_param(y,u,max_poly_d=2):
+def grid_param(y,u,max_poly_d=2, max_lag=4):
     if max_poly_d > 5:
         raise ValueError("risk of overfitting")
     if len(u) != len(y):
@@ -66,13 +66,20 @@ def grid_param(y,u,max_poly_d=2):
 
     for i in range(0,len(list(y))):
         lag,low,high = lag_estimation(y[i])
-        lag_range = range(low,high+1)
-        hyperparam_dict["lag_ytr{}".format(i)]= lag_range
-
+        if lag != 0:
+            lag_range = range(low,high+1)
+            hyperparam_dict["lag_ytr{}".format(i)]= lag_range
+        else:
+            lag_range = range(max_lag)
+            hyperparam_dict["lag_ytr{}".format(i)] = lag_range
     for j in range(0,len(list(u))):
         lag,low,high = lag_estimation(u[j])
-        lag_range = range(low,high+1)
-        hyperparam_dict["lag_utr{}".format(j)]= lag_range
+        if lag != 0:
+            lag_range = range(low,high+1)
+            hyperparam_dict["lag_utr{}".format(j)]= lag_range
+        else:
+            lag_range = range(max_lag)
+            hyperparam_dict["lag_utr{}".format(j)] = lag_range
 
     param_grid = []
     for param in dict_iter(hyperparam_dict):
@@ -83,6 +90,7 @@ def grid_param(y,u,max_poly_d=2):
 #%%
 def search_best(y, u, max_poly_d=2):
     grid_list = grid_param(y,u,max_poly_d)
+
     count = 1
     aic_grid_df = pd.DataFrame(columns = ["parameters","aic","mse"])
     for config in grid_list:

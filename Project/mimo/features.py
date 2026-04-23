@@ -27,31 +27,25 @@ def lag_estimation(x):
     return lag_hat, lag_low, lag_high
 
 
-# Cross-correlation function for the input y1/u and y2/u
-# def delay_estimation(x,y):
-#     delay_hat = ccf(y,x, fft=True)
-#     df = pd.DataFrame(delay_hat)
-#     delay_range = []
-#     delay_hat = df[df>0.1].count() # ca veut pas dire grand chose, il faut probablement trouver le premier spike ou quoi + sur base du plot je sais pas quoi conclure?
-#     delay_hat = 2 #placeholder
-#     delay_range = [int(delay_hat-0.25*delay_hat),int(delay_hat+0.25*delay_hat)] #arbitraire et peu robuste si order >>
-#     return delay_hat, delay_range
-
-
-def delay_estimation(u, y, k=5):  # pas certains de ce que je fais
-    n = len(u)
-    u_f = medfilt(u, k)
-    y_f = medfilt(y, k)
-    x_var = correlate(u_f, u_f, 'same')[int(n / 2)]
-    y_var = correlate(y_f, y_f, 'same')[int(n / 2)]
-    cov = correlate(u_f, y_f, mode='same', method='fft')
-    corr = cov / (np.sqrt(x_var) * np.sqrt(y_var))
-    lin_span = np.linspace(-0.5 * n, 0.5 * n, n)
-    delay = lin_span[np.argmax(corr)]
-    plt.plot(lin_span, corr)
-    plt.axvline(delay, color='r')
-    plt.show()
-    return delay
+def delay_estimation(y, u):
+    """
+    Identify the delay (dead time) between inputs and outputs
+    :param y: Output df
+    :param u: Input df
+    :return: df with output estimated delay for each inputs
+    """
+    y_n, y_s = y.shape  # n for #observations, s for #signal
+    u_n, u_s = u.shape
+    delays_df = pd.DataFrame()
+    timeline = np.arange(-y_n + 1, y_n)
+    for i in range(y_s):
+        for j in range(u_s):
+            y_centered = np.array(y[i]) - np.mean(y[i])
+            u_centered = np.array(u[j]) - np.mean(u[j])
+            corr = correlate(y_centered, u_centered, method='fft')
+            delay_hat = timeline[np.argmax(corr)]
+            delays_df.at["Utr_{}".format(j), "Ytr_{}".format(i)] = delay_hat
+    return delays_df
 
 
 def dict_iter(d):
@@ -68,6 +62,8 @@ def grid_param(y, u, max_poly_d=2, max_lag=4):
     :param max_poly_d: maximum of polynomial degree for polynomial adjustment
     :param max_lag: if estimated lag on observation return zero lags, arbitrarily generate some
     :return: a dataframe containing the polynome degree, the output (y_1 and y_2) lags and the input (u_1 and u_2) lags
+
+    Comment: could be improved with vectorization instead of loops ^^
     """
 
     if max_poly_d > 5:
@@ -113,16 +109,17 @@ def search_best(y, u, max_poly_d=2):
     :param y: output df
     :param u: input df
     :param max_poly_d: maximum of polynomial degree for polynomial adjustment
-    :return:
+    :return: a dataframe containing the polynome degree, the output (y_1 and y_2) lags, the input (u_1 and u_2) lags, their AIC based on polynomial regression and the MSE
     """
     grid_list = grid_param(y, u, max_poly_d)
 
     count = 1
-    aic_grid_df = grid_list.reindex(grid_list.columns.tolist() + ['aic','mse'], axis=1)
-    for index,row in grid_list.iterrows():
+    aic_grid_df = grid_list.reindex(grid_list.columns.tolist() + ['aic', 'mse'], axis=1)
+    for index, row in grid_list.iterrows():
         max_y_lag = max(row["lag_ytr0"], row["lag_ytr1"])
         max_u_lag = max(row["lag_utr0"], row["lag_utr0"])
         u_lagged, y_lagged = get_matrix_lagged(y, u, max_y_lag, max_u_lag)
+
         poly_adj = PolynomialFeatures(degree=row["poly_d"])
         y_fit_poly = poly_adj.fit_transform(y_lagged)
         model = Ridge(alpha=500).fit(y_fit_poly, y_lagged)
@@ -133,6 +130,5 @@ def search_best(y, u, max_poly_d=2):
         aic_val = get_aic(y_lagged, y_pred, par)
         aic_grid_df.at[index, "aic"] = aic_val
         aic_grid_df.at[index, "mse"] = mse
-
 
     return aic_grid_df

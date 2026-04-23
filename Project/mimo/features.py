@@ -4,11 +4,11 @@ import numpy as np
 from scipy.signal import correlate, medfilt
 import matplotlib.pyplot as plt
 from itertools import product
-from Project.source.dataset import get_matrix_lagged
+from Project.mimo.pilot import get_matrix_lagged
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import PolynomialFeatures
-from measures import get_aic
+from .measures import get_aic
 
 # Partial auto-correlation function for lag estimation
 def lag_estimation(x):

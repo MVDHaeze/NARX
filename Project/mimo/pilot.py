@@ -2,12 +2,15 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
-# Note general:
-# sim of u pas terrible, à revoir comment bien les simuler
-# peu lisible, voir ou c'est refactorisable
-
-# Generate data for the first NARX Pilot, specifying the variance for the white noise and the split between train/test data
 def get_narx1_data(var=1, split=0.8):
+    """
+    Generate data for the first NARX Pilot, specifying the variance for the white noise and the split between train/test data
+
+    :param var: variance of the white noise
+    :param split: percentage of data to be used for training
+
+    :return: 4 dataframes (Output train, output test, input train, input test)
+    """
     if split < 0 or split > 1:
         raise ValueError("split should be between 0 and 1")
     if var < 0:
@@ -36,13 +39,25 @@ def get_narx1_data(var=1, split=0.8):
 
     return Ytr, Yts, Utr, Uts
 
-# Rescale data point between [-1,1] -> usefull to avoid run overflow in the second NARX (multiplication by 5 factors + exp(2)) # plutot normaliser?
-# Softsign or tanh?
 def softsign_transform(x):
+    """
+    Rescale data point between [-1, 1] using a softsign transformation.
+
+    :param x: array to transform
+    :return: transformed array
+    """
     return x / (1 + abs(x))
 
-# Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
 def get_narx2_data(var=1, split=0.8):
+    """
+    Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
+
+    :param var: variance of the white noise
+    :param split: percentage of data to be used for training
+
+    :return: 4 dataframes (Output train, output test, input train, input test)
+    """
+
     if split < 0 or split > 1:
         raise ValueError("split should be between 0 and 1")
     if var < 0:
@@ -85,6 +100,16 @@ def get_narx2_data(var=1, split=0.8):
     return Ytr, Yts, Utr, Uts
 
 def get_matrix_lagged(y, u, y_lag, u_lag):
+    """
+    Generate a new matrix based on specified output lags and input lags
+
+    :param y: output array
+    :param u: intput array
+    :param y_lag: chosen output lag
+    :param u_lag: chosen input lag
+
+    :return: 2 arrays for the output and input lagged datapoints
+    """
     y = y.to_numpy()
     u = u.to_numpy()
     n = len(y) # 801

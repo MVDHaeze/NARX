@@ -4,7 +4,6 @@ import numpy as np
 from scipy.signal import correlate, medfilt
 import matplotlib.pyplot as plt
 from itertools import product
-from Project.mimo.pilot import get_matrix_lagged
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import PolynomialFeatures
@@ -33,6 +32,8 @@ def delay_estimation(y, u):
     :param y: Output df
     :param u: Input df
     :return: df with output estimated delay for each inputs
+
+    Comment: negative value for some pairing, change for having only positive value (questionable, but fixed temp)
     """
     y_n, y_s = y.shape  # n for #observations, s for #signal
     u_n, u_s = u.shape
@@ -40,10 +41,10 @@ def delay_estimation(y, u):
     timeline = np.arange(-y_n + 1, y_n)
     for i in range(y_s):
         for j in range(u_s):
-            y_centered = np.array(y[i]) - np.mean(y[i])
-            u_centered = np.array(u[j]) - np.mean(u[j])
+            y_centered = (np.array(y[i]) - np.mean(y[i]))
+            u_centered = (np.array(u[j]) - np.mean(u[j]))
             corr = correlate(y_centered, u_centered, method='fft')
-            delay_hat = timeline[np.argmax(corr)]
+            delay_hat = max(timeline[np.argmax(corr)],0) #I guess negative value are non causal? (cf: causal ARMA in TSA)
             delays_df.at["Utr_{}".format(j), "Ytr_{}".format(i)] = delay_hat
     return delays_df
 
@@ -111,6 +112,7 @@ def search_best(y, u, max_poly_d=2):
     :param max_poly_d: maximum of polynomial degree for polynomial adjustment
     :return: a dataframe containing the polynome degree, the output (y_1 and y_2) lags, the input (u_1 and u_2) lags, their AIC based on polynomial regression and the MSE
     """
+    from Project.mimo.pilot import get_matrix_lagged
     grid_list = grid_param(y, u, max_poly_d)
 
     count = 1

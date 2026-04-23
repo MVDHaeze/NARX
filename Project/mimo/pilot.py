@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
+from .features import delay_estimation
 
 def get_narx1_data(var=1, split=0.8):
     """
@@ -26,7 +27,7 @@ def get_narx1_data(var=1, split=0.8):
     u = np.random.normal(mu, sigma, n + max_lag)  # need refinement, cf: exploration
     # Dual Output
     y1, y2 = np.zeros(n + max_lag), np.zeros(n + max_lag) #pre-populate the arrays
-    for t in range(max_lag, n - max_lag):
+    for t in range(max_lag, n - 1):
         y1[t + 1] = (0.5 * y2[t - 1]) + np.sin(y2[t]) + 0.3 * u[t - 1] + wn1[t + 1]
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
     Y = list(zip(y1, y2))
@@ -113,7 +114,8 @@ def get_matrix_lagged(y, u, y_lag, u_lag):
     y = y.to_numpy()
     u = u.to_numpy()
     n = len(y) # 801
-    max_lag = max(y_lag, u_lag) # 2 ou 3 par ex
+    delay_df = delay_estimation(y,u) #what to do with that?
+    max_lag = max(y_lag, u_lag, np.argmax(delay_df)) # 2 ou 3 par ex
 
     u_lagged = []
     y_lagged = []

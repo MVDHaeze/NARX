@@ -5,7 +5,7 @@ def simulate_narx1(N, noise_variance=0.01, u=None) :
     sigma = np.sqrt(noise_variance)
     
     if u is None:
-        u = np.random.uniform(-1, 1, N) #signal d'entrée du système NARX, par défaut un WN unif entre -1 et 1 
+        u = np.random.uniform(-1, 1, N) #signal d'entrée du système NARX, par défaut un WN unif entre -1 et 1
     u[0] = 0
     y1 = np.zeros(N)
     y2 = np.zeros(N) #y1(0)=y2(0)=u(0)=0 and that all previous values are zero,too
@@ -13,9 +13,9 @@ def simulate_narx1(N, noise_variance=0.01, u=None) :
     w2 = np.random.normal(0, sigma, N)
 
     for t in range(0, N - 1):
-        y2_tm1 = y2[t-1] if t >= 1 else 0.0  #all previous values are zero,too
-        y1_tm1 = y1[t-1] if t >= 1 else 0.0 
-        u_tm1  = u[t-1]  if t >= 1 else 0.0  #all previous values are zero,too
+        y2_tm1 = y2[t-1] if t >= 1 else 0  #all previous values are zero,too
+        y1_tm1 = y1[t-1] if t >= 1 else 0
+        u_tm1  = u[t-1]  if t >= 1 else 0 #all previous values are zero,too
         y1[t+1] = 0.5 * y2_tm1 + np.sin(y2[t]) + 0.3 * u_tm1 + w1[t+1]
         y2[t+1] = 0.5 * y1_tm1 + np.sin(y1[t]) + 0.2 * u[t]  + w2[t+1]
 

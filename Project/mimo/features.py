@@ -38,13 +38,13 @@ def delay_estimation(y, u):
     y_n, y_s = y.shape  # n for #observations, s for #signal
     u_n, u_s = u.shape
     delays_df = pd.DataFrame()
-    timeline = np.arange(-y_n + 1, y_n)
+    timeline = np.arange(-u_n + 1, y_n)
     for i in range(y_s):
         for j in range(u_s):
-            y_centered = (np.array(y[i]) - np.mean(y[i]))
-            u_centered = (np.array(u[j]) - np.mean(u[j]))
+            y_centered = y[i] - np.mean(y[i])
+            u_centered = u[j] - np.mean(u[j])
             corr = correlate(y_centered, u_centered, method='fft')
-            delay_hat = max(timeline[np.argmax(corr)],0) #I guess negative value are non causal? (cf: causal ARMA in TSA)
+            delay_hat = timeline[np.argmax(np.abs(corr))] #I guess negative value are non causal? (cf: causal ARMA in TSA)
             delays_df.at["Utr_{}".format(j), "Ytr_{}".format(i)] = delay_hat
     return delays_df
 

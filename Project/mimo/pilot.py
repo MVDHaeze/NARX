@@ -19,17 +19,18 @@ def get_narx1_data(var=1, split=0.8):
     max_lag = 1
     n = 1000
     # White Noise
-    wn1 = np.random.normal(0, var, n)
-    wn2 = np.random.normal(0, var, n)
+    wn1 = np.random.normal(0, np.sqrt(var), n)
+    wn2 = np.random.normal(0, np.sqrt(var), n)
     # Single Input (à revoir)
     mu = 0
-    sigma = 0.4
-    u = np.random.normal(mu, sigma, n + max_lag)  # need refinement, cf: exploration
+    sigma_u = 0.4
+    u = np.random.normal(mu, sigma_u, n + max_lag)  # need refinement, cf: exploration
     # Dual Output
     y1, y2 = np.zeros(n + max_lag), np.zeros(n + max_lag) #pre-populate the arrays
     for t in range(max_lag, n - 1):
         y1[t + 1] = (0.5 * y2[t - 1]) + np.sin(y2[t]) + 0.3 * u[t - 1] + wn1[t + 1]
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
+
     Y = list(zip(y1, y2))
     cutoff_p = int(len(Y) * split)
     df_Y = pd.DataFrame(Y)
@@ -66,8 +67,8 @@ def get_narx2_data(var=1, split=0.8):
     lag = 2
     n = 1000
     # White Noise
-    wn1 = np.random.normal(0, var, n)
-    wn2 = np.random.normal(0, var, n)
+    wn1 = np.random.normal(0, np.sqrt(var), n)
+    wn2 = np.random.normal(0, np.sqrt(var), n)
     # Dual Input
     mu1 = 0  # np.mean(Utr_1)
     sigma1 = 0.4  # np.var(Utr_1)

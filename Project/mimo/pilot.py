@@ -102,36 +102,40 @@ def get_narx2_data(var=1, split=0.8):
     return Ytr, Yts, Utr, Uts
 
 def get_matrix_lagged(y, u, y_lag, u_lag):
-    """
-    Generate a new matrix based on specified output lags and input lags
+        """
+        Generate a regressors matrix based on specified output lags and input lags
 
-    :param y: output array
-    :param u: intput array
-    :param y_lag: chosen output lag
-    :param u_lag: chosen input lag
+        :param y: output array
+        :param u: intput array
+        :param y_lag: chosen output lag
+        :param u_lag: chosen input lag
 
-    :return: 2 arrays for the output and input lagged datapoints
-    """
-    y = y.to_numpy()
-    u = u.to_numpy()
-    n = len(y) # 801
-    delay_df = delay_estimation(y,u) #what to do with that?
-    max_lag = max(y_lag, u_lag, np.argmax(delay_df)) # 2 ou 3 par ex
+        :return: 2 arrays for the output and input lagged datapoints
+        """
+        y = y.to_numpy()
+        u = u.to_numpy()
+        y_n, y_s = y.shape  # n for #observations, s for #signal
+        u_n, u_s = u.shape
+        n = len(y)  # 801
+        max_lag = max(y_lag, u_lag)  # 2 ou 3 par ex
 
-    u_lagged = []
-    y_lagged = []
+        rows = []
+        # lag = max_lag if excludeFirst else
+        for k in range(max_lag, n):
+            row = {}
+            for l in range(1, y_lag + 1):
+                for i in range(y_s):
+                    row[f"Y{i}_minus{l}"] = y[k - l, i]
+            for m in range(1, u_lag + 1):
+                for i in range(u_s):
+                    row[f"U{i}_minus{m}"] = u[k - m, i]
+            rows.append(row)
 
-    for k in range(max_lag, n):
-        row = []
-        for l in range(1,y_lag + 1):
-            y_obs = k-l
-            row.extend(y[y_obs,:])
+        df = pd.DataFrame(rows)
 
-        for m in range(1,u_lag + 1):
-            u_obs = k - m
-            row.extend(u[u_obs,:])
+        y_col = [f"Y{i}_minus{l}" for i in range(y_s) for l in range(1, y_lag + 1)]
+        u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)]
 
-        u_lagged.append(row)
-        y_lagged.append(y[k])
+        df = df[y_col + u_col]
 
-    return np.array(u_lagged), np.array(y_lagged)
+        return df[y_col], df[u_col]

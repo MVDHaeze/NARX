@@ -18,6 +18,7 @@ class model_pilot:
         self.model_y1 = None
         self.model_y2 = None
         self.model = None
+        self.model_transform = None
 
     def get_lagged_matrix(self, Y_matrix, U_matrix, y_lag, u_lag):
         """
@@ -60,7 +61,7 @@ class model_pilot:
 
         return y1, y2, u1, u2
 
-    def fit_ols(self, Ytr, Utr, y_lag, u_lag):
+    def fit_lm(self, Ytr, Utr, y_lag, u_lag):
         """
         Fit an OLS regression model using training data.
 
@@ -81,7 +82,7 @@ class model_pilot:
         self.model_y2 = reg.fit(X,Y_true[:, 1])
         self.y_lag = y_lag
         self.u_lag = u_lag
-        self.model = reg
+        self.model = "lm"
 
         return self
 
@@ -109,7 +110,8 @@ class model_pilot:
         self.model_y2 = reg.fit(X_poly,Y_true[:, 1])
         self.y_lag = y_lag
         self.u_lag = u_lag
-        self.model = poly
+        self.model = "poly"
+        self.model_transform = poly
         return self
 
     def fit_poly_ridge(self, Ytr, Utr, y_lag, u_lag, poly_d=2,
@@ -135,50 +137,32 @@ class model_pilot:
         self.model_y2 = Ridge(alpha=lambda_ridge).fit(X_poly, Y_true[:, 1])
         self.y_lag = y_lag
         self.u_lag = u_lag
-        self.model = poly
+        self.model = "poly"
+        self.model_transform = poly
         return self
 
-    def fit_rbf(self, Ytr, Utr, y_lag, u_lag):
-        """
+    # def fit_rbf(self, Ytr, Utr, y_lag, u_lag):
+    #     """
+    #
+    #     :param y_lag:
+    #     :param u_lag:
+    #     :return:
+    #     """
+    #     y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+    #     X = np.column_stack([y1, y2, u1, u2])
+    #     rbf = RBFSampler(gamma='scale')
+    #     X_rbf = rbf.fit_transform(X)
+    #     X_rbf = sm.add_constant(X_rbf)
+    #     Y_true = np.asarray(Ytr)
+    #     Y_true = Y_true[-len(X_rbf):]
+    #     self.model_transform = sm.OLS(Y_true, X_rbf).fit()
+    #     self.model_y1 = sm.OLS(Y_true[:, 0], X_rbf).fit()
+    #     self.model_y2 = sm.OLS(Y_true[:, 1], X_rbf).fit()
+    #     self.y_lag = y_lag
+    #     self.u_lag = u_lag
+    #     self.model = "rbf"
+    #     return self
 
-        :param y_lag:
-        :param u_lag:
-        :return:
-        """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
-        X = np.column_stack([y1, y2, u1, u2])
-        rbf = RBFSampler(gamma='scale')
-        X_rbf = rbf.fit_transform(X)
-        X_rbf = sm.add_constant(X_rbf)
-        Y_true = np.asarray(Ytr)
-        Y_true = Y_true[-len(X_rbf):]
-        self.model_y1 = sm.OLS(Y_true[:, 0], X_rbf).fit()
-        self.model_y2 = sm.OLS(Y_true[:, 1], X_rbf).fit()
-        self.y_lag = y_lag
-        self.u_lag = u_lag
-        self.model = rbf
-        return self
-
-    def fit_rbf_ridge(self, Ytr, Utr, y_lag, u_lag, lambda_ridge=1):
-        """
-
-        :param y_lag:
-        :param u_lag:
-        :return:
-        """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
-        X = np.column_stack([y1, y2, u1, u2])
-        rbf = RBFSampler(gamma='scale')
-        X_rbf = rbf.fit_transform(X)
-        X_rbf = sm.add_constant(X_rbf)
-        Y_true = np.asarray(Ytr)
-        Y_true = Y_true[-len(X_rbf):]
-        self.model_y1 = Ridge(alpha=lambda_ridge).fit(X_rbf, Y_true[:, 0])
-        self.model_y2 = Ridge(alpha=lambda_ridge).fit(X_rbf, Y_true[:, 1])
-        self.y_lag = y_lag
-        self.u_lag = u_lag
-        self.model = rbf
-        return self
 
     def plot_residuals(self):
         """
@@ -249,10 +233,15 @@ class model_pilot:
 
         y1, y2, u1, u2 = self.get_lagged_matrix(Yts, Uts, y_lag, u_lag)
         X = np.column_stack([y1, y2, u1, u2])
-        X = sm.add_constant(X)
-        X = self.model.transform(X)
-        y_pred1 = self.model_y1.predict(X)
-        y_pred2 = self.model_y2.predict(X)
+        if self.model == "lm":
+            X = sm.add_constant(X)
+            y_pred1 = self.model_y1.predict(X)
+            y_pred2 = self.model_y2.predict(X)
+        elif self.model == "poly":
+            X = self.model_transform.transform(X)
+            X = sm.add_constant(X)
+            y_pred1 = self.model_y1.predict(X)
+            y_pred2 = self.model_y2.predict(X)
 
         Y_true = np.asarray(Yts)
         Y_true = Y_true[-len(X):]

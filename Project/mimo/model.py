@@ -4,7 +4,7 @@ import statsmodels.api as sm
 import matplotlib.pyplot as plt
 from scipy.stats import probplot
 from sklearn.kernel_approximation import RBFSampler
-from sklearn.preprocessing import PolynomialFeatures
+from sklearn.preprocessing import PolynomialFeatures, SplineTransformer
 from sklearn.linear_model import Ridge
 from sklearn.linear_model import LinearRegression
 
@@ -61,7 +61,7 @@ class model_pilot:
 
         return y1, y2, u1, u2
 
-    def fit_lm(self, Ytr, Utr, y_lag, u_lag):
+    def fit_ridge(self, Ytr, Utr, y_lag, u_lag, ridge_l=0):
         """
         Fit an OLS regression model using training data.
 
@@ -73,16 +73,17 @@ class model_pilot:
         """
         y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
         X = np.column_stack([y1, y2, u1, u2])
+        ridge_reg = Ridge(alpha=ridge_l)
         X = sm.add_constant(X)
-        reg = LinearRegression()
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
 
-        self.model_y1 = reg.fit(X,Y_true[:, 0])
-        self.model_y2 = reg.fit(X,Y_true[:, 1])
+        self.model_y1 = ridge_reg.fit(X,Y_true[:, 0])
+        self.model_y2 = ridge_reg.fit(X,Y_true[:, 1])
         self.y_lag = y_lag
         self.u_lag = u_lag
-        self.model = "lm"
+        self.model = "lm_ridge"
+        self.model_transform = ridge_reg
 
         return self
 
@@ -100,14 +101,11 @@ class model_pilot:
         poly = PolynomialFeatures(degree=poly_d)
         X_poly = poly.fit_transform(X)
         X_poly = sm.add_constant(X_poly)  # // au tp
-        reg = LinearRegression()
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_poly):]
 
-        # self.model_y1 = sm.OLS(Y_true[:, 0], X_poly).fit()
-        # self.model_y2 = sm.OLS(Y_true[:, 1], X_poly).fit()
-        self.model_y1 = reg.fit(X_poly,Y_true[:, 0])
-        self.model_y2 = reg.fit(X_poly,Y_true[:, 1])
+        self.model_y1 = sm.OLS(Y_true[:, 0], X_poly).fit()
+        self.model_y2 = sm.OLS(Y_true[:, 1], X_poly).fit()
         self.y_lag = y_lag
         self.u_lag = u_lag
         self.model = "poly"
@@ -141,27 +139,29 @@ class model_pilot:
         self.model_transform = poly
         return self
 
-    # def fit_rbf(self, Ytr, Utr, y_lag, u_lag):
-    #     """
-    #
-    #     :param y_lag:
-    #     :param u_lag:
-    #     :return:
-    #     """
-    #     y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
-    #     X = np.column_stack([y1, y2, u1, u2])
-    #     rbf = RBFSampler(gamma='scale')
-    #     X_rbf = rbf.fit_transform(X)
-    #     X_rbf = sm.add_constant(X_rbf)
-    #     Y_true = np.asarray(Ytr)
-    #     Y_true = Y_true[-len(X_rbf):]
-    #     self.model_transform = sm.OLS(Y_true, X_rbf).fit()
-    #     self.model_y1 = sm.OLS(Y_true[:, 0], X_rbf).fit()
-    #     self.model_y2 = sm.OLS(Y_true[:, 1], X_rbf).fit()
-    #     self.y_lag = y_lag
-    #     self.u_lag = u_lag
-    #     self.model = "rbf"
-    #     return self
+    def fit_rbf(self, Ytr, Utr, y_lag, u_lag):
+        """
+
+        :param y_lag:
+        :param u_lag:
+        :return:
+        """
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        X = np.column_stack([y1, y2, u1, u2])
+        rbf = RBFSampler(gamma='scale')
+        X_rbf = rbf.fit_transform(X)
+        X_rbf = sm.add_constant(X_rbf)
+
+        Y_true = np.asarray(Ytr)
+        Y_true = Y_true[-len(X_rbf):]
+
+        self.model_y1 = sm.OLS(Y_true[:, 0], X_rbf).fit()
+        self.model_y2 = sm.OLS(Y_true[:, 1], X_rbf).fit()
+        self.y_lag = y_lag
+        self.u_lag = u_lag
+        self.model = "rbf"
+        self.model_transform = rbf
+        return self
 
 
     def plot_residuals(self):
@@ -217,6 +217,32 @@ class model_pilot:
 
         plt.show()
 
+    def fit_spline(self,Ytr, Utr, y_lag, u_lag,poly_d=2, n_knots= 4):
+        """
+
+        :param Ytr:
+        :param Utr:
+        :param y_lag:
+        :param u_lag:
+        :return:
+        """
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        X = np.column_stack([y1, y2, u1, u2])
+
+        spline = SplineTransformer(degree=poly_d, n_knots=n_knots)
+        X_spline = spline.fit_transform(X)
+        X_spline = sm.add_constant(X_spline)
+        Y_true = np.asarray(Ytr)
+        Y_true = Y_true[-len(X_spline):]
+
+        self.model_y1 = sm.OLS(Y_true[:, 0], X_spline).fit()
+        self.model_y2 = sm.OLS(Y_true[:, 1], X_spline).fit()
+        self.y_lag = y_lag
+        self.u_lag = u_lag
+        self.model = "spline"
+        self.model_transform = spline
+        return self
+
     def test_fit(self, Yts, Uts):
         """
         Test the fitted model using test data.
@@ -233,15 +259,15 @@ class model_pilot:
 
         y1, y2, u1, u2 = self.get_lagged_matrix(Yts, Uts, y_lag, u_lag)
         X = np.column_stack([y1, y2, u1, u2])
-        if self.model == "lm":
-            X = sm.add_constant(X)
-            y_pred1 = self.model_y1.predict(X)
-            y_pred2 = self.model_y2.predict(X)
-        elif self.model == "poly":
+        if self.model == "lm_ridge":
+            X = X # y a une manière moins étrange de changer ca? xD
+        else:
             X = self.model_transform.transform(X)
-            X = sm.add_constant(X)
-            y_pred1 = self.model_y1.predict(X)
-            y_pred2 = self.model_y2.predict(X)
+        X = sm.add_constant(X)
+        y_pred1 = self.model_y1.predict(X)
+        y_pred2 = self.model_y2.predict(X)
+
+
 
         Y_true = np.asarray(Yts)
         Y_true = Y_true[-len(X):]

@@ -78,8 +78,8 @@ class model_pilot:
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
 
-        self.model_y1 = ridge_reg.fit(X,Y_true[:, 0])
-        self.model_y2 = ridge_reg.fit(X,Y_true[:, 1])
+        self.model_y1 = ridge_reg.fit(X, Y_true[:, 0])
+        self.model_y2 = ridge_reg.fit(X, Y_true[:, 1])
         self.y_lag = y_lag
         self.u_lag = u_lag
         self.model = "lm_ridge"
@@ -163,7 +163,6 @@ class model_pilot:
         self.model_transform = rbf
         return self
 
-
     def plot_residuals(self):
         """
 
@@ -217,7 +216,7 @@ class model_pilot:
 
         plt.show()
 
-    def fit_spline(self,Ytr, Utr, y_lag, u_lag,poly_d=2, n_knots= 4):
+    def fit_spline(self, Ytr, Utr, y_lag, u_lag, poly_d=2, n_knots=4):
         """
 
         :param Ytr:
@@ -260,17 +259,36 @@ class model_pilot:
         y1, y2, u1, u2 = self.get_lagged_matrix(Yts, Uts, y_lag, u_lag)
         X = np.column_stack([y1, y2, u1, u2])
         if self.model == "lm_ridge":
-            X = X # y a une manière moins étrange de changer ca? xD
+            X = X  # y a une manière moins étrange de changer ca? xD
         else:
             X = self.model_transform.transform(X)
         X = sm.add_constant(X)
         y_pred1 = self.model_y1.predict(X)
         y_pred2 = self.model_y2.predict(X)
 
-
-
         Y_true = np.asarray(Yts)
         Y_true = Y_true[-len(X):]
         df = pd.DataFrame({"y1_true": Y_true[:, 0], "y1_pred": y_pred1, "y2_true": Y_true[:, 1], "y2_pred": y_pred2})
+        self.df = df
 
+        return self
+
+    def result(self):
+        df = self.df
+        y_true = df[["y1_true", "y2_true"]].to_numpy()
+        y_pred = df[["y1_pred", "y2_pred"]].to_numpy()
+        mse = np.mean((y_true - y_pred) ** 2, axis=0)
+        rmse = np.sqrt(mse)
+        var = np.var(y_true, axis=0)
+        nmse = mse / var
+        df = pd.DataFrame([{
+            "mse_y1": mse[0],
+            "mse_y2": mse[1],
+            "rmse_y1": rmse[0],
+            "rmse_y2": rmse[1],
+            "nmse_y1": nmse[0],
+            "nmse_y2": nmse[1],
+            "mse_avg": np.mean(mse),
+            "rmse_avg": np.mean(rmse),
+            "nmse_avg": np.mean(nmse)}])
         return df

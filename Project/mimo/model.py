@@ -292,3 +292,6 @@ class model_pilot:
             "rmse_avg": np.mean(rmse),
             "nmse_avg": np.mean(nmse)}])
         return df
+
+    def simulate(self):
+        return None

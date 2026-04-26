@@ -100,38 +100,3 @@ def grid_param(y, u, max_poly_d=2, max_lag=4):
     param_grid_df = pd.DataFrame(param_grid)
 
     return param_grid_df
-
-
-# WIP
-def search_best(y, u, max_poly_d=2):
-    """
-    Comppute the AIC and the MSE for various combinations of lags and polynomes
-
-    :param y: output df
-    :param u: input df
-    :param max_poly_d: maximum of polynomial degree for polynomial adjustment
-    :return: a dataframe containing the polynome degree, the output (y_1 and y_2) lags, the input (u_1 and u_2) lags, their AIC based on polynomial regression and the MSE
-    """
-    from Project.mimo.pilot import get_matrix_lagged
-    grid_list = grid_param(y, u, max_poly_d)
-
-    aic_grid_df = grid_list.reindex(grid_list.columns.tolist() + ['aic', 'mse'], axis=1)
-    for index, row in grid_list.iterrows():
-        max_y_lag = max(row["lag_ytr0"], row["lag_ytr1"])
-        opt_input = row["lag_utr1"] if "lag_utr1" in grid_list.columns else 0 # diff entre NARX1 et deux et pas le temps de gerer ca autrement
-        max_u_lag = max(row["lag_utr0"], opt_input)
-        y_lagged, u_lagged = get_matrix_lagged(y, u, max_y_lag, max_u_lag)
-
-        poly_adj = PolynomialFeatures(degree=row["poly_d"])
-        y_fit_poly = poly_adj.fit_transform(y_lagged)
-        y_cut = y[max_y_lag:(max_y_lag + len(y_fit_poly))] # quick fix, clairement pas terrible
-        model = Ridge(alpha=1).fit(y_fit_poly, y_cut)
-        y_pred = model.predict(y_fit_poly)
-
-        mse = mean_squared_error(y_cut, y_pred)
-        par = y_fit_poly.shape[1]
-        aic_val = get_aic(y_cut, y_pred, par)
-        aic_grid_df.at[index, "aic"] = aic_val
-        aic_grid_df.at[index, "mse"] = mse
-
-    return aic_grid_df

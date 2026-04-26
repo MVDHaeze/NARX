@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 from .features import delay_estimation
+import statsmodels.api as sm
+from sklearn.preprocessing import PolynomialFeatures
 
 def get_narx1_data(var=1, split=0.8):
     """
@@ -26,8 +28,8 @@ def get_narx1_data(var=1, split=0.8):
     sigma_u = 0.4
     u = np.random.normal(mu, sigma_u, n)  # need refinement, cf: exploration
     # Dual Output
-    y1, y2 = np.zeros(n), np.zeros(n) #pre-populate the arrays
-    for t in range(max_lag, n-1):
+    y1, y2 = np.zeros(n), np.zeros(n)  # pre-populate the arrays
+    for t in range(max_lag, n - 1):
         y1[t + 1] = (0.5 * y2[t - 1]) + np.sin(y2[t]) + 0.3 * u[t - 1] + wn1[t + 1]
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
 
@@ -41,6 +43,7 @@ def get_narx1_data(var=1, split=0.8):
 
     return Ytr, Yts, Utr, Uts
 
+
 def softsign_transform(x):
     """
     Rescale data point between [-1, 1] using a softsign transformation.
@@ -49,6 +52,7 @@ def softsign_transform(x):
     :return: transformed array
     """
     return x / (1 + abs(x))
+
 
 def get_narx2_data(var=1, split=0.8):
     """
@@ -82,7 +86,8 @@ def get_narx2_data(var=1, split=0.8):
         num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
         num_y1_l = list(map(lambda x: softsign_transform(x), num_y1_l))
         num_y1 = (np.prod(num_y1_l) + u2[t])
-        den_y1 = 1 + y2[t - 1] ** 2 + y2[t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num
+        den_y1 = 1 + y2[t - 1] ** 2 + y2[
+            t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num
         y1[t + 1] = num_y1 / den_y1 + wn1[t + 1]
 
         num_y2_l = [y2[t], y2[t - 1], y2[t - 2], y2[t - 2] - 1, u1[t - 1]]
@@ -101,19 +106,23 @@ def get_narx2_data(var=1, split=0.8):
     Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
     return Ytr, Yts, Utr, Uts
 
-def get_matrix_lagged(y, u, y_lag, u_lag):
+class Pilot:
+    def __init__(self, Y, U):
+        self.Y = Y
+        self.U = U
+
+    def get_lagged_matrix(self, y_lag, u_lag):
         """
         Generate a regressors matrix based on specified output lags and input lags
 
-        :param y: output array
-        :param u: intput array
         :param y_lag: chosen output lag
         :param u_lag: chosen input lag
 
-        :return: 2 arrays for the output and input lagged datapoints
+        :return: 4 df ( 2 for the output and 2 for input lagged datapoints)
         """
-        y = y.to_numpy()
-        u = u.to_numpy()
+        y = np.asarray(self.Y)
+        u = np.asarray(self.U)
+
         y_n, y_s = y.shape  # n for #observations, s for #signal
         u_n, u_s = u.shape
         n = len(y)  # 801
@@ -136,5 +145,46 @@ def get_matrix_lagged(y, u, y_lag, u_lag):
         u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)]
 
         df = df[y_col + u_col]
+        y1 = df[y_col].iloc[:, :y_lag]
+        y2 = df[y_col].iloc[:, y_lag:]
+        u1 = df[u_col].iloc[:, :u_lag]
+        u2 = df[u_col].iloc[:, u_lag:]
 
-        return df[y_col], df[u_col]
+        return y1, y2, u1, u2
+
+    def fit_ols(self, y_lag, u_lag):
+        """
+        Fit a OLS regression model
+
+        :param y_lag: lag estimation for the output or arbitrary value
+        :param u_lag: lag estimation for the input or arbitrary value
+        :return: OLS object for the 2 output
+        """
+        y1,y2,u1,u2 = self.get_lagged_matrix(y_lag, u_lag)
+        X = np.column_stack([y1,y2,u1,u2])
+        X = sm.add_constant(X)
+        Y_true = np.asarray(self.Y)
+        Y_true = Y_true[-len(X):]
+        model_y1 = sm.OLS(Y_true[:,0],X).fit()
+        model_y2 = sm.OLS(Y_true[:,1],X).fit()
+        return model_y1, model_y2
+
+    def fit_poly(self, y_lag, u_lag, poly_d):
+        """
+
+        :param y_lag:
+        :param u_lag:
+        :param poly_d:
+        :return:
+        """
+        y1,y2,u1,u2 = self.get_lagged_matrix(y_lag, u_lag)
+        X = np.column_stack([y1,y2,u1,u2])
+
+        poly = PolynomialFeatures(degree=poly_d)
+        X_poly = poly.fit_transform(X)
+        X_poly = sm.add_constant(X_poly) # // au tp
+        Y_true = np.asarray(self.Y)
+        Y_true = Y_true[-len(X_poly):]
+        model_poly_y1 = sm.OLS(Y_true[:, 0], X_poly).fit()
+        model_poly_y2 = sm.OLS(Y_true[:, 1], X_poly).fit()
+        return model_poly_y1, model_poly_y2

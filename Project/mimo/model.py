@@ -202,3 +202,6 @@ class model_pilot:
         axes[1, 1].set_title("Q-Q plot for Y2")
 
         plt.show()
+
+    def test(self):
+        return None

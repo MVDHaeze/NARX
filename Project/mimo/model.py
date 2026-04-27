@@ -74,7 +74,7 @@ class model_pilot:
         y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
         X = np.column_stack([y1, y2, u1, u2])
         reg = LinearRegression()
-        X = sm.add_constant(X, has_constant='add')
+
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
 
@@ -100,7 +100,7 @@ class model_pilot:
 
         poly = PolynomialFeatures(degree=poly_d)
         X_poly = poly.fit_transform(X)
-        X_poly = sm.add_constant(X_poly, has_constant='add')  # // au tp
+
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_poly):]
 
@@ -127,7 +127,6 @@ class model_pilot:
 
         poly = PolynomialFeatures(degree=poly_d)
         X_poly = poly.fit_transform(X)
-        X_poly = sm.add_constant(X_poly, has_constant='add')  # // au tp
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_poly):]
 
@@ -150,7 +149,6 @@ class model_pilot:
         X = np.column_stack([y1, y2, u1, u2])
         rbf = RBFSampler(gamma='scale')
         X_rbf = rbf.fit_transform(X)
-        X_rbf = sm.add_constant(X_rbf, has_constant='add')
 
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_rbf):]
@@ -230,7 +228,6 @@ class model_pilot:
 
         spline = SplineTransformer(degree=poly_d, n_knots=n_knots)
         X_spline = spline.fit_transform(X)
-        X_spline = sm.add_constant(X_spline, has_constant='add')
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_spline):]
 
@@ -259,11 +256,9 @@ class model_pilot:
         y1, y2, u1, u2 = self.get_lagged_matrix(Yts, Uts, y_lag, u_lag)
         X = np.column_stack([y1, y2, u1, u2])
         if self.model == "reg":
-            X = sm.add_constant(X, has_constant='add')
             X = X  # y a une manière moins étrange de changer ca? xD
         else:
             X = self.model_transform.transform(X)
-        X = sm.add_constant(X, has_constant='add')
         y_pred1 = self.model_y1.predict(X)
         y_pred2 = self.model_y2.predict(X)
 
@@ -321,10 +316,9 @@ class model_pilot:
             M = np.array(y_hat + u_hat).reshape(1, -1)
             # reuse of test_fit
             if self.model == "reg":
-                M = sm.add_constant(M, has_constant='add')
+                M = M
             else:
                 M = self.model_transform.transform(M)
-                M = sm.add_constant(M, has_constant='add')
             y_pred1[t] = self.model_y1.predict(M)
             y_pred2[t] = self.model_y2.predict(M)
 

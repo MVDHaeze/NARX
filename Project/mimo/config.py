@@ -1,6 +1,5 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from statsmodels.graphics.tsaplots import plot_pacf
 
 np.random.seed(42)
 

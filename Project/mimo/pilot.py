@@ -23,6 +23,9 @@ def get_narx1_data(var=1, split=0.8):
     mu = 0
     sigma_u = 0.4
     u = np.random.normal(mu, sigma_u, n)  # need refinement, cf: exploration
+
+    u = np.random.uniform(-1, 1, n) #peut être mieux pour être cohérent avec narx2
+
     # Dual Output
     y1, y2 = np.zeros(n), np.zeros(n)  # pre-populate the arrays
     for t in range(max_lag, n - 1):
@@ -76,21 +79,27 @@ def get_narx2_data(var=1, split=0.8):
     sigma2 = 0.4  # np.var(Utr_2)
     u1, u2 = np.random.normal(mu1, sigma1, n + lag), np.random.normal(mu2, sigma2,
                                                                       n + lag)  # need refinement, cf: exploration
+    
+    #Explose à cause de loi normale ?? :
+    u1, u2 = np.random.uniform(-1, 1, n + lag), np.random.uniform(-1, 1, n + lag)
+    #J'ai testé, on a même chose si je mets uniform + enlève soft sign !
+    #Mais à toi de voir si tu veux changer ou pas
+
     # Dual Output
     y1, y2 = np.zeros(n + lag), np.zeros(n + lag)  # pre-populate the arrays
     for t in range(lag, n - lag):  # to refactor
-        num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
+        num_y1_lX = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
         num_y1_l = list(map(lambda x: softsign_transform(x), num_y1_l))
         num_y1 = (np.prod(num_y1_l) + u2[t])
         den_y1 = 1 + y2[t - 1] ** 2 + y2[
             t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num
-        y1[t + 1] = num_y1 / den_y1 + wn1[t + 1]
+        y1[t + 1] = num_y1_lX / den_y1 + wn1[t + 1]
 
-        num_y2_l = [y2[t], y2[t - 1], y2[t - 2], y2[t - 2] - 1, u1[t - 1]]
+        num_y2_lX = [y2[t], y2[t - 1], y2[t - 2], y2[t - 2] - 1, u1[t - 1]]
         num_y2_l = list(map(lambda x: softsign_transform(x), num_y2_l))
         num_y2 = (np.prod(num_y2_l) + u1[t])
         den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
-        y2[t + 1] = num_y2 / den_y2 + wn2[t + 1]
+        y2[t + 1] = num_y2_lX / den_y2 + wn2[t + 1]
 
     Y = list(zip(y1, y2))
     U = list(zip(u1, u2))

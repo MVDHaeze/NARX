@@ -1,0 +1,8 @@
+
+
+1) pilot.py lignes 79 à 84 + 26
+
+2) Dans pilot1 et 2.ipynb 
+import sys, os
+sys.path.insert(0, os.path.abspath('../..'))
+Juste pour que ça fonctionne chez moi mais tu peux enlever stv

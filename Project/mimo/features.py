@@ -11,7 +11,7 @@ from .measures import get_aic
 
 
 # Partial auto-correlation function for lag estimation
-def lag_estimation(x):
+def lag_estimation_pacf(x):
     values = pacf(x)[1:]  # PACF always = 1 at lag 0 -> exclusion
     cut = 2 / np.sqrt(len(x))  # for WN, IC @95% lies within +-2/sqrt(length of the ts x)
     lag_hat = 0  # count values while outside IC (best way to do from a CS pov? ifelse? while? itertools?)
@@ -25,8 +25,7 @@ def lag_estimation(x):
     lag_high = int(np.ceil(lag_hat + cut * lag_hat))  # bigger range with ceil/floor than simply closest integers
     return lag_hat, lag_low, lag_high
 
-
-def delay_estimation(y, u):
+def lag_estimation_ccf_mimo(y, u):
     """
     Identify the delay (dead time) between inputs and outputs
     :param y: Output df
@@ -38,7 +37,7 @@ def delay_estimation(y, u):
     y_n, y_s = y.shape  # n for #observations, s for #signal
     u_n, u_s = u.shape
     delays_df = pd.DataFrame()
-    timeline = np.arange(-u_n + 1, y_n)
+    timeline = np.arange(-u_n, y_n)
     for i in range(y_s):
         for j in range(u_s):
             y_centered = y[i] - np.mean(y[i])
@@ -47,6 +46,26 @@ def delay_estimation(y, u):
             delay_hat = timeline[np.argmax(np.abs(corr))] #I guess negative value are non causal? (cf: causal ARMA in TSA)
             delays_df.at["Utr_{}".format(j), "Ytr_{}".format(i)] = delay_hat
     return delays_df
+
+def lag_estimation_ccf_output(Ytr):
+    """
+    Identify the delay (dead time) between inputs and outputs
+    :param y: Output df
+    :param u: Input df
+    :return: df with output estimated delay for each inputs
+
+    Comment: negative value for some pairing, change for having only positive value (questionable, but fixed temp)
+    """
+    Ytr_n, Ytr_s = Ytr.shape  # n for #observations, s for #signal
+    lag_df = pd.DataFrame()
+    timeline = np.arange(-Ytr_n+1, Ytr_n)
+    for i,j in product(range(Ytr_s),range(Ytr_s)):
+        Ytr_i_centered = Ytr[i] - np.mean(Ytr[i])
+        Ytr_j_centered = Ytr[j] - np.mean(Ytr[j])
+        corr = correlate(Ytr_i_centered, Ytr_j_centered, method='fft')
+        lag_hat = timeline[np.argmax(np.abs(corr))] #I guess negative value are non causal? (cf: causal ARMA in TSA)
+        lag_df.at["Ytr_{}".format(i),"Ytr_{}".format(j)] = lag_hat
+    return lag_df
 
 
 def dict_iter(d):

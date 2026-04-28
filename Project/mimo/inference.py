@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from scipy.signal import correlate
 from itertools import product
-
+from sklearn.linear_model import LinearRegression
 
 def lag_estimation_pacf(Ytr):
     """
@@ -125,3 +125,67 @@ def grid_param(y, u, max_poly_d=2, max_lag=4):
     param_grid_df = pd.DataFrame(param_grid)
 
     return param_grid_df
+
+#grid param mais avec delay + donne meilleur combi
+def grid_search(Ytr, Utr, d_values=[0,1,2], na_values=[1,2,3,4], 
+                nb_values=[1,2,3,4], val_split=0.8):
+    
+    from Project.mimo.model import model_pilot
+
+    cutoff  = int(len(Ytr) * val_split)
+    Ytr_tr  = Ytr.iloc[:cutoff]
+    Ytr_val = Ytr.iloc[cutoff:]
+    Utr_tr  = Utr.iloc[:cutoff]
+    Utr_val = Utr.iloc[cutoff:]
+
+    results = []
+
+    for d in d_values:
+        for na in na_values:
+            for nb in nb_values:
+
+                m = model_pilot()
+                y1_tr, y2_tr, u1_tr, u2_tr = m.get_lagged_matrix2(
+                    Ytr_tr, Utr_tr, na, nb, d=d
+                )
+                y1_vl, y2_vl, u1_vl, u2_vl = m.get_lagged_matrix2(
+                    Ytr_val, Utr_val, na, nb, d=d
+                )
+
+                X_tr  = np.column_stack([y1_tr, y2_tr, u1_tr, u2_tr])
+                X_vl  = np.column_stack([y1_vl, y2_vl, u1_vl, u2_vl])
+                Y_tr  = np.asarray(Ytr_tr)[-len(X_tr):]
+                Y_vl  = np.asarray(Ytr_val)[-len(X_vl):]
+
+                reg_y1 = LinearRegression().fit(X_tr, Y_tr[:, 0])
+                reg_y2 = LinearRegression().fit(X_tr, Y_tr[:, 1])
+
+                nmse_y1 = (np.mean((Y_vl[:, 0] - reg_y1.predict(X_vl))**2) 
+                           / np.var(Y_vl[:, 0]))
+                nmse_y2 = (np.mean((Y_vl[:, 1] - reg_y2.predict(X_vl))**2) 
+                           / np.var(Y_vl[:, 1]))
+
+                results.append({
+                    'd'        : d,
+                    'na'       : na,
+                    'nb'       : nb,
+                    'nmse_y1'  : nmse_y1,
+                    'nmse_y2'  : nmse_y2,
+                    'nmse_mean': (nmse_y1 + nmse_y2) / 2
+                })
+
+    # Trie par NMSE moyen
+    results_df = (pd.DataFrame(results)
+                    .sort_values('nmse_mean')
+                    .reset_index(drop=True))
+
+    print(results_df.head())
+
+    best = results_df.iloc[0]
+    best_params = {'d': int(best['d']), 
+                   'na': int(best['na']), 
+                   'nb': int(best['nb'])}
+    print(f"\nBest params : d={best_params['d']}, "
+          f"na={best_params['na']}, nb={best_params['nb']}")
+
+    return best_params, results_df

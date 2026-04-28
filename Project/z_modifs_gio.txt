@@ -1,0 +1,26 @@
+
+
+1) pilot.py lignes 79 à 84 + 26
+
+2) Dans pilot1 et 2.ipynb 
+import sys, os
+sys.path.insert(0, os.path.abspath('../..'))
+Juste pour que ça fonctionne chez moi mais tu peux enlever stv
+
+3) model.py : 
+getlaggedmatrix2 : mtn on peut choisir d, comme ça on pourra en tester différents après
+comme pour na et nb
+
+je pense que meilleur combo dans estimations est polynome ridge + random forest comme ça on a estimation
+global vs local + dans les tps ont l'air d'être les plus précises (j'ai modif et rajouté les 2 du coup)
+
+testfit2 : adapté aux reste qu'on a changé + aussi aux autres estimations de f
+
+predict_multistep: construit les features avec nos propres prédictions y1_pred et y2_pred à chaque pas. 
+(predict_multistep vs testfit = utiliser notre propres predictions vs utiliser vrai past values)
+
+4)features.py :
+grid search : test différents d, na et nb
+
+5)model.py : 
+evaluateCV : juste mise en place de Cross-Validation

@@ -18,6 +18,7 @@ class model_pilot:
         self.U = None
         self.y_lag = None
         self.u_lag = None
+        self.dt = None
         self.model_y1 = None
         self.model_y2 = None
         self.model = None
@@ -65,7 +66,7 @@ class model_pilot:
 
         return y1, y2, u1, u2
 
-    def fit_ols(self, Ytr, Utr, y_lag, u_lag):
+    def fit_ols(self, Ytr, Utr, y_lag, u_lag, dt=0):
         """
         Fit an OLS regression model using training data.
 
@@ -75,7 +76,7 @@ class model_pilot:
         :param u_lag: lag estimation for the input
         :return: self with fitted OLS models
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
         reg = LinearRegression()
 
@@ -86,12 +87,13 @@ class model_pilot:
         self.model_y2 = sm.OLS(Y_true[:, 1], X).fit()
         self.y_lag = y_lag
         self.u_lag = u_lag
+        self.dt = dt
         self.model = "reg"
         self.model_transform = reg
 
         return self
 
-    def fit_poly(self, Ytr, Utr, y_lag, u_lag, poly_d=2):
+    def fit_poly(self, Ytr, Utr, y_lag, u_lag,dt=0, poly_d=2):
         """
 
         :param y_lag:
@@ -99,7 +101,7 @@ class model_pilot:
         :param poly_d:
         :return:
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
 
         poly = PolynomialFeatures(degree=poly_d)
@@ -112,12 +114,13 @@ class model_pilot:
         self.model_y2 = sm.OLS(Y_true[:, 1], X_poly).fit()
         self.y_lag = y_lag
         self.u_lag = u_lag
+        self.dt = dt
         self.model = "poly"
         self.model_transform = poly
         return self
 
-    def fit_poly_ridge(self, Ytr, Utr, y_lag, u_lag, poly_d=2,
-                       lambda_ridge=1):  # on pourait tout à fait merge les deux mais par soucis de visibilité je les distingue (par pour la rbf - enfaitsi pcq c'est pas le meme format de return))
+    def fit_poly_ridge(self, Ytr, Utr, y_lag, u_lag, dt=0,poly_d=2,
+                       lambda_ridge=0):  # on pourait tout à fait merge les deux mais par soucis de visibilité je les distingue (par pour la rbf - enfaitsi pcq c'est pas le meme format de return))
         """
 
         :param y_lag:
@@ -126,54 +129,31 @@ class model_pilot:
         :param lambda_ridge:
         :return:
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
-
-        poly = PolynomialFeatures(degree=poly_d)
-        X_poly = poly.fit_transform(X)
-        Y_true = np.asarray(Ytr)
-        Y_true = Y_true[-len(X_poly):]
-
-        self.model_y1 = Ridge(alpha=lambda_ridge).fit(X_poly, Y_true[:, 0])
-        self.model_y2 = Ridge(alpha=lambda_ridge).fit(X_poly, Y_true[:, 1])
-        self.y_lag = y_lag
-        self.u_lag = u_lag
-        self.model = "poly"
-        self.model_transform = poly
-        return self
-
-    #Rajout du delay en param
-    def fit_poly_ridge2(self, Ytr, Utr, y_lag, u_lag, d=0, poly_d=2, lambda_ridge=1.0):
-
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=d)
-        X = np.column_stack([y1, y2, u1, u2])
-
-        Y_true = np.asarray(Ytr)
-        Y_true = Y_true[-len(X):]
 
         # Pas de biais car on l'ajoute manuellement après (sm.add_constant(X_poly) ou np.ones)
         poly = PolynomialFeatures(degree=poly_d, include_bias=False)
         X_poly = poly.fit_transform(X)
-
         # Même chose que sm.add_constant(X_poly) mais pour rester en numpy
         X_poly_mat = np.column_stack([np.ones(len(X_poly)), X_poly])
 
-        # Ridge avec fit_intercept=False car on a déjà la colonne de 1 ci-dessus
-        self.model_y1 = Ridge(alpha=lambda_ridge, fit_intercept=False).fit(X_poly_mat, Y_true[:, 0])
-        self.model_y2 = Ridge(alpha=lambda_ridge, fit_intercept=False).fit(X_poly_mat, Y_true[:, 1])
+        Y_true = np.asarray(Ytr)
+        Y_true = Y_true[-len(X_poly):]
 
+        self.model_y1 = Ridge(alpha=lambda_ridge).fit(X_poly_mat, Y_true[:, 0])
+        self.model_y2 = Ridge(alpha=lambda_ridge).fit(X_poly_mat, Y_true[:, 1])
         self.y_lag = y_lag
         self.u_lag = u_lag
-        self.d = d
+        self.dt = dt
         self.model = "poly_ridge"
         self.model_transform = poly
-
         return self
 
-    def fit_random_forest(self, Ytr, Utr, y_lag, u_lag, d=0, 
+    def fit_random_forest(self, Ytr, Utr, y_lag, u_lag, dt=0,
                       n_estimators=100, max_depth=None, random_state=42):
         
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=d)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
 
         Y_true = np.asarray(Ytr)
@@ -194,23 +174,24 @@ class model_pilot:
 
         self.y_lag = y_lag
         self.u_lag = u_lag
-        self.d = d
+        self.dt = dt
         self.model = "random_forest"
-        self.model_transform = None  # pas de transformation des features
+        # self.model_transform = None  # pas de transformation des features
 
         return self
 
-    def fit_rbf(self, Ytr, Utr, y_lag, u_lag):
+    def fit_rbf(self, Ytr, Utr, y_lag, u_lag,dt=0):
         """
 
         :param y_lag:
         :param u_lag:
         :return:
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag,dt)
         X = np.column_stack([y1, y2, u1, u2])
         rbf = RBFSampler(gamma='scale')
         X_rbf = rbf.fit_transform(X)
+        X_rbf = sm.add_constant(X_rbf)
 
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_rbf):]
@@ -219,6 +200,7 @@ class model_pilot:
         self.model_y2 = sm.OLS(Y_true[:, 1], X_rbf).fit()
         self.y_lag = y_lag
         self.u_lag = u_lag
+        self.dt = dt
         self.model = "rbf"
         self.model_transform = rbf
         return self
@@ -276,7 +258,7 @@ class model_pilot:
 
         plt.show()
 
-    def fit_spline(self, Ytr, Utr, y_lag, u_lag, poly_d=2, n_knots=4):
+    def fit_spline(self, Ytr, Utr, y_lag, u_lag, dt=0,poly_d=2, n_knots=4):
         """
 
         :param Ytr:
@@ -285,11 +267,12 @@ class model_pilot:
         :param u_lag:
         :return:
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag,dt)
         X = np.column_stack([y1, y2, u1, u2])
 
         spline = SplineTransformer(degree=poly_d, n_knots=n_knots)
         X_spline = spline.fit_transform(X)
+        X_spline = sm.add_constant(X_spline)
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_spline):]
 
@@ -297,6 +280,7 @@ class model_pilot:
         self.model_y2 = sm.OLS(Y_true[:, 1], X_spline).fit()
         self.y_lag = y_lag
         self.u_lag = u_lag
+        self.dt = dt
         self.model = "spline"
         self.model_transform = spline
         return self
@@ -314,31 +298,15 @@ class model_pilot:
 
         y_lag = self.y_lag
         u_lag = self.u_lag
+        dt = self.dt
 
-        y1, y2, u1, u2 = self.get_lagged_matrix(Yts, Uts, y_lag, u_lag)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Yts, Uts, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
+
+        # on fait des transformations dans tous les sens, pas top
         if self.model == "reg":
-            X = X  # y a une manière moins étrange de changer ca? xD
-        else:
-            X = self.model_transform.transform(X)
-        y_pred1 = self.model_y1.predict(X)
-        y_pred2 = self.model_y2.predict(X)
-
-        Y_true = np.asarray(Yts)
-        Y_true = Y_true[-len(X):]
-        df = pd.DataFrame({"y1_true": Y_true[:, 0], "y1_pred": y_pred1, "y2_true": Y_true[:, 1], "y2_pred": y_pred2})
-        self.df = df
-
-        return self
-    
-    def test_fit2(self, Yts, Uts):
-
-        y1, y2, u1, u2 = self.get_lagged_matrix(
-            Yts, Uts, self.y_lag, self.u_lag, dt=self.d
-        )
-        X = np.column_stack([y1, y2, u1, u2])
-
-        if self.model == "poly_ridge":
+            X_transformed = X  # y a une manière moins étrange de changer ca? xD
+        elif self.model == "poly_ridge":
             X_transformed = self.model_transform.transform(X)
             X_transformed = np.column_stack([np.ones(len(X_transformed)), X_transformed])
         elif self.model == "random_forest":
@@ -354,15 +322,10 @@ class model_pilot:
 
         Y_true = np.asarray(Yts)
         Y_true = Y_true[-len(X_transformed):]
+        df = pd.DataFrame({"y1_true": Y_true[:, 0], "y1_pred": y_pred1, "y2_true": Y_true[:, 1], "y2_pred": y_pred2})
+        self.df = df
 
-        self.df = pd.DataFrame({
-            "y1_true": Y_true[:, 0],
-            "y1_pred": y_pred1,
-            "y2_true": Y_true[:, 1],
-            "y2_pred": y_pred2
-        })
-
-        return self.df
+        return self
 
     def predict_multistep(self, Uts):
         u = np.asarray(Uts)

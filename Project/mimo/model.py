@@ -191,7 +191,7 @@ class model_pilot:
         X = np.column_stack([y1, y2, u1, u2])
         rbf = RBFSampler(gamma='scale')
         X_rbf = rbf.fit_transform(X)
-        X_rbf = sm.add_constant(X_rbf)
+        X_rbf = sm.add_constant(X_rbf,has_constant='skip')
 
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_rbf):]
@@ -272,7 +272,7 @@ class model_pilot:
 
         spline = SplineTransformer(degree=poly_d, n_knots=n_knots)
         X_spline = spline.fit_transform(X)
-        X_spline = sm.add_constant(X_spline)
+        X_spline = sm.add_constant(X_spline,has_constant='skip')
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_spline):]
 
@@ -311,11 +311,11 @@ class model_pilot:
             X_transformed = np.column_stack([np.ones(len(X_transformed)), X_transformed])
         elif self.model == "random_forest":
             X_transformed = X
-        elif self.model in ("rbf", "spline"):
+        elif self.model in ("rbf", "spline","poly"):
             X_transformed = self.model_transform.transform(X)
-            X_transformed = sm.add_constant(X_transformed)
+            X_transformed = sm.add_constant(X_transformed, has_constant="skip")
         else:
-            X_transformed = sm.add_constant(X)
+            X_transformed = sm.add_constant(X,has_constant="skip")
 
         y_pred1 = self.model_y1.predict(X_transformed)
         y_pred2 = self.model_y2.predict(X_transformed)
@@ -366,11 +366,14 @@ class model_pilot:
                 X_transformed = np.column_stack([np.ones(1), X_transformed])
             elif self.model == "random_forest":
                 X_transformed = X
-            elif self.model in ("rbf", "spline", "poly"):
+            elif self.model in "poly":
                 X_transformed = self.model_transform.transform(X)
-                X_transformed = sm.add_constant(X_transformed)
+                X_transformed = sm.add_constant(X_transformed,has_constant='skip')
+            elif self.model in ("rbf", "spline"):
+                X_transformed = self.model_transform.transform(X)
+                X_transformed = sm.add_constant(X_transformed, has_constant='add')
             else:
-                X_transformed = sm.add_constant(X)
+                X_transformed = sm.add_constant(X, has_constant="skip")
 
             # Prédiction du pas suivant
             y1_pred[t + 1] = self.model_y1.predict(X_transformed)[0]
@@ -411,45 +414,6 @@ class model_pilot:
             "nmse_avg": np.mean(nmse)}])
         return df
 
-    def simulate(self, Yts, Uts):
-        y_lag = self.y_lag
-        u_lag = self.u_lag
-        Uts = np.asarray(Uts)
-        Yts = np.asarray(Yts)
-        max_lag = max(y_lag, u_lag)
-        u_n, u_s = Uts.shape
-        y_n, y_s = Yts.shape
-        # like in generate_pilot, pre_populate arrays
-        y_pred1 = np.zeros(u_n)
-        y_pred2 = np.zeros(u_n)
-
-        for t in range(u_n):  # on loop sur les 200 obs dont on a les variables d'input
-            y_hat = []
-            u_hat = []
-
-            for l in range(1,
-                           y_lag + 1):  # pour les variables d'output, on doit chaque fois predire les valeurs "en avance" (sorte de mirroir predictif des lags)
-                y_hat.append(y_pred1[t - l]) if t - l >= 0 else y_hat.append(y_pred1[0])
-                y_hat.append(y_pred2[t - l]) if t - l >= 0 else y_hat.append(y_pred2[
-                                                                                 0])  # gestion un peu brutla du range -1 (+est-ce qu'on doit aller recuperer la derniere valeur?
-            for l in range(1, u_lag + 1):
-                u_hat.extend(Uts[t - l]) if t - l >= 0 else u_hat.extend(Uts[0])
-
-            M = np.array(y_hat + u_hat).reshape(1, -1)
-            # reuse of test_fit
-            if self.model == "reg":
-                M = M
-            else:
-                M = self.model_transform.transform(M)
-            y_pred1[t] = self.model_y1.predict(M)
-            y_pred2[t] = self.model_y2.predict(M)
-
-        Y_true = np.asarray(Yts)
-        df = pd.DataFrame({"y1_true": Y_true[:, 0], "y1_pred": y_pred1, "y2_true": Y_true[:, 1], "y2_pred": y_pred2})
-        self.df = df
-
-        return self
-    
     #Cross-validation
     def evaluate_cv(self, Ytr, Utr, y_lag, u_lag, d=0,
                 model_name="poly_ridge", n_splits=5):

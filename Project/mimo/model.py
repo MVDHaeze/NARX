@@ -11,7 +11,6 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
 
 
-
 class model_pilot:
     def __init__(self):
         self.Y = None
@@ -25,7 +24,7 @@ class model_pilot:
         self.model_transform = None
         self.df = None
 
-    def get_lagged_matrix(self, Y_matrix, U_matrix, y_lag, u_lag,dt=0):
+    def get_lagged_matrix(self, Y_matrix, U_matrix, y_lag, u_lag, dt=0):
         """
         Generate a regressors matrix based on specified output lags and input lags
 
@@ -47,15 +46,15 @@ class model_pilot:
             row = {}
             for l in range(1, y_lag + 1):
                 for i in range(y_s):
-                    row[f"Y{i}_minus{dt+l}"] = y[k - l - dt, i] if k - l - dt >= 0 else 0.0
+                    row[f"Y{i}_minus{dt + l}"] = y[k - l - dt, i] if k - l - dt >= 0 else 0.0
             for m in range(1, u_lag + 1):
                 for i in range(u_s):
-                    row[f"U{i}_minus{dt+m}"] = u[k - m, i] if k - m >= 0 else 0.0
+                    row[f"U{i}_minus{dt + m}"] = u[k - m, i] if k - m >= 0 else 0.0
             rows.append(row)
 
         df = pd.DataFrame(rows)
 
-        y_col = [f"Y{i}_minus{dt+l}" for i in range(y_s) for l in range(1, y_lag + 1)]
+        y_col = [f"Y{i}_minus{dt + l}" for i in range(y_s) for l in range(1, y_lag + 1)]
         u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)]
 
         df = df[y_col + u_col]
@@ -93,7 +92,7 @@ class model_pilot:
 
         return self
 
-    def fit_poly(self, Ytr, Utr, y_lag, u_lag,dt=0, poly_d=2):
+    def fit_poly(self, Ytr, Utr, y_lag, u_lag, dt=0, poly_d=2):
         """
 
         :param y_lag:
@@ -119,7 +118,7 @@ class model_pilot:
         self.model_transform = poly
         return self
 
-    def fit_poly_ridge(self, Ytr, Utr, y_lag, u_lag, dt=0,poly_d=2,
+    def fit_poly_ridge(self, Ytr, Utr, y_lag, u_lag, dt=0, poly_d=2,
                        lambda_ridge=0):  # on pourait tout à fait merge les deux mais par soucis de visibilité je les distingue (par pour la rbf - enfaitsi pcq c'est pas le meme format de return))
         """
 
@@ -151,8 +150,8 @@ class model_pilot:
         return self
 
     def fit_random_forest(self, Ytr, Utr, y_lag, u_lag, dt=0,
-                      n_estimators=100, max_depth=None, random_state=42):
-        
+                          n_estimators=100, max_depth=None, random_state=42):
+
         y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
 
@@ -180,18 +179,17 @@ class model_pilot:
 
         return self
 
-    def fit_rbf(self, Ytr, Utr, y_lag, u_lag,dt=0):
+    def fit_rbf(self, Ytr, Utr, y_lag, u_lag, dt=0):
         """
 
         :param y_lag:
         :param u_lag:
         :return:
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag,dt)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
         rbf = RBFSampler(gamma='scale')
         X_rbf = rbf.fit_transform(X)
-        X_rbf = sm.add_constant(X_rbf,has_constant='skip')
 
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_rbf):]
@@ -258,7 +256,7 @@ class model_pilot:
 
         plt.show()
 
-    def fit_spline(self, Ytr, Utr, y_lag, u_lag, dt=0,poly_d=2, n_knots=4):
+    def fit_spline(self, Ytr, Utr, y_lag, u_lag, dt=0, poly_d=2, n_knots=4):
         """
 
         :param Ytr:
@@ -267,12 +265,11 @@ class model_pilot:
         :param u_lag:
         :return:
         """
-        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag,dt)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
 
         spline = SplineTransformer(degree=poly_d, n_knots=n_knots)
         X_spline = spline.fit_transform(X)
-        X_spline = sm.add_constant(X_spline,has_constant='skip')
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X_spline):]
 
@@ -311,11 +308,10 @@ class model_pilot:
             X_transformed = np.column_stack([np.ones(len(X_transformed)), X_transformed])
         elif self.model == "random_forest":
             X_transformed = X
-        elif self.model in ("rbf", "spline","poly"):
+        elif self.model in ("rbf", "spline", "poly"):
             X_transformed = self.model_transform.transform(X)
-            X_transformed = sm.add_constant(X_transformed, has_constant="skip")
         else:
-            X_transformed = sm.add_constant(X,has_constant="skip")
+            X_transformed = X
 
         y_pred1 = self.model_y1.predict(X_transformed)
         y_pred2 = self.model_y2.predict(X_transformed)
@@ -329,13 +325,13 @@ class model_pilot:
 
     def predict_multistep(self, Uts):
         u = np.asarray(Uts)
-        if u.ndim == 1: # for pilot 1 with single input
+        if u.ndim == 1:  # for pilot 1 with single input
             u = u.reshape(-1, 1)
 
-        n_obs,n_inputs = u.shape
-        y_lag    = self.y_lag
-        u_lag    = self.u_lag
-        dt        = self.dt
+        n_obs, n_inputs = u.shape
+        y_lag = self.y_lag
+        u_lag = self.u_lag
+        dt = self.dt
 
         y1_pred = np.zeros(n_obs)
         y2_pred = np.zeros(n_obs)
@@ -360,7 +356,6 @@ class model_pilot:
 
             X = np.array(simulated_values).reshape(1, -1)
 
-
             if self.model == "poly_ridge":
                 X_transformed = self.model_transform.transform(X)
                 X_transformed = np.column_stack([np.ones(1), X_transformed])
@@ -368,12 +363,10 @@ class model_pilot:
                 X_transformed = X
             elif self.model in "poly":
                 X_transformed = self.model_transform.transform(X)
-                X_transformed = sm.add_constant(X_transformed,has_constant='skip')
             elif self.model in ("rbf", "spline"):
                 X_transformed = self.model_transform.transform(X)
-                X_transformed = sm.add_constant(X_transformed, has_constant='add')
             else:
-                X_transformed = sm.add_constant(X, has_constant="skip")
+                X_transformed = X
 
             # Prédiction du pas suivant
             y1_pred[t + 1] = self.model_y1.predict(X_transformed)[0]
@@ -409,21 +402,20 @@ class model_pilot:
             "rmse_y2": rmse[1],
             "nmse_y1": nmse[0],
             "nmse_y2": nmse[1],
-            "mse_avg": np.mean(mse),
-            "rmse_avg": np.mean(rmse),
-            "nmse_avg": np.mean(nmse)}])
-        return df
+        }])
+        df_mean = pd.DataFrame([{"mse_avg": np.mean(mse), "rmse_avg": np.mean(rmse), "nmse_avg": np.mean(nmse)}])
+        return df, df_mean
 
-    #Cross-validation
+    # Cross-validation
     def evaluate_cv(self, Ytr, Utr, y_lag, u_lag, d=0,
-                model_name="poly_ridge", n_splits=5):
-        
+                    model_name="poly_ridge", n_splits=5):
+
         # Construire la matrice de features complète
         y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=d)
         X = np.column_stack([y1, y2, u1, u2])
         Y = np.asarray(Ytr)[-len(X):]
 
-        tscv        = TimeSeriesSplit(n_splits=n_splits)
+        tscv = TimeSeriesSplit(n_splits=n_splits)
         nmse_scores = []
 
         for train_idx, test_idx in tscv.split(X):
@@ -431,29 +423,29 @@ class model_pilot:
             Y_tr, Y_ts = Y[train_idx], Y[test_idx]
 
             if model_name == "poly_ridge":
-                poly      = PolynomialFeatures(degree=2, include_bias=False)
-                X_tr_poly = np.column_stack([np.ones(len(X_tr)), 
-                                            poly.fit_transform(X_tr)])
-                X_ts_poly = np.column_stack([np.ones(len(X_ts)), 
-                                            poly.transform(X_ts)])
+                poly = PolynomialFeatures(degree=2, include_bias=False)
+                X_tr_poly = np.column_stack([np.ones(len(X_tr)),
+                                             poly.fit_transform(X_tr)])
+                X_ts_poly = np.column_stack([np.ones(len(X_ts)),
+                                             poly.transform(X_ts)])
                 m_y1 = Ridge(alpha=1.0, fit_intercept=False).fit(X_tr_poly, Y_tr[:, 0])
                 m_y2 = Ridge(alpha=1.0, fit_intercept=False).fit(X_tr_poly, Y_tr[:, 1])
                 y_pred1 = m_y1.predict(X_ts_poly)
                 y_pred2 = m_y2.predict(X_ts_poly)
 
             elif model_name == "random_forest":
-                m_y1 = RandomForestRegressor(n_estimators=100, 
-                                            random_state=42).fit(X_tr, Y_tr[:, 0])
-                m_y2 = RandomForestRegressor(n_estimators=100, 
-                                            random_state=42).fit(X_tr, Y_tr[:, 1])
+                m_y1 = RandomForestRegressor(n_estimators=100,
+                                             random_state=42).fit(X_tr, Y_tr[:, 0])
+                m_y2 = RandomForestRegressor(n_estimators=100,
+                                             random_state=42).fit(X_tr, Y_tr[:, 1])
                 y_pred1 = m_y1.predict(X_ts)
                 y_pred2 = m_y2.predict(X_ts)
-            
+
             else:
                 raise ValueError("model_name must be 'poly_ridge' or 'random_forest'")
-            
-            nmse_y1 = np.mean((Y_ts[:, 0] - y_pred1)**2) / np.var(Y_ts[:, 0])
-            nmse_y2 = np.mean((Y_ts[:, 1] - y_pred2)**2) / np.var(Y_ts[:, 1])
+
+            nmse_y1 = np.mean((Y_ts[:, 0] - y_pred1) ** 2) / np.var(Y_ts[:, 0])
+            nmse_y2 = np.mean((Y_ts[:, 1] - y_pred2) ** 2) / np.var(Y_ts[:, 1])
             nmse_scores.append((nmse_y1 + nmse_y2) / 2)
 
         return np.mean(nmse_scores), np.std(nmse_scores)

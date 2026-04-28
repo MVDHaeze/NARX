@@ -24,7 +24,7 @@ class model_pilot:
         self.model_transform = None
         self.df = None
 
-    def get_lagged_matrix(self, Y_matrix, U_matrix, y_lag, u_lag):
+    def get_lagged_matrix(self, Y_matrix, U_matrix, y_lag, u_lag,dt=0):
         """
         Generate a regressors matrix based on specified output lags and input lags
 
@@ -39,22 +39,22 @@ class model_pilot:
         y_n, y_s = y.shape  # n for #observations, s for #signal
         u_n, u_s = u.shape
         n = len(y)  # 801
-        max_lag = max(y_lag, u_lag)  # 2 ou 3 par ex
+        max_lag = max(y_lag + dt, u_lag)  # 2 ou 3 par ex + premier instant tient compte mtn du délai
 
         rows = []
         for k in range(max_lag, n):
             row = {}
             for l in range(1, y_lag + 1):
                 for i in range(y_s):
-                    row[f"Y{i}_minus{l}"] = y[k - l, i]
+                    row[f"Y{i}_minus{dt+l}"] = y[k - l - dt, i] if k - l - dt >= 0 else 0.0
             for m in range(1, u_lag + 1):
                 for i in range(u_s):
-                    row[f"U{i}_minus{m}"] = u[k - m, i]
+                    row[f"U{i}_minus{dt+m}"] = u[k - m, i] if k - m >= 0 else 0.0
             rows.append(row)
 
         df = pd.DataFrame(rows)
 
-        y_col = [f"Y{i}_minus{l}" for i in range(y_s) for l in range(1, y_lag + 1)]
+        y_col = [f"Y{i}_minus{dt+l}" for i in range(y_s) for l in range(1, y_lag + 1)]
         u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)]
 
         df = df[y_col + u_col]
@@ -63,47 +63,6 @@ class model_pilot:
         u1 = df[u_col].iloc[:, :u_lag]
         u2 = df[u_col].iloc[:, u_lag:]
 
-        return y1, y2, u1, u2
-    
-    def get_lagged_matrix2(self, Y_matrix, U_matrix, y_lag, u_lag, d=0):
-    
-        y = np.asarray(Y_matrix)
-        u = np.asarray(U_matrix)
-    
-        y_n, y_s = y.shape
-        u_n, u_s = u.shape
-        n = len(y)
-        max_lag = max(y_lag + d, u_lag)
-        # Premier instant tient compte mtn du délai
-    
-        rows = []
-        for k in range(max_lag, n):
-            row = {}
-    
-            # Sorties décalées de d pas (y(k-d-1), y(k-d-2), ..., y(k-d-y_lag))
-            for l in range(1, y_lag + 1):
-                for i in range(y_s):
-                    idx = k - d - l
-                    row[f"Y{i}_minus{d+l}"] = y[idx, i] if idx >= 0 else 0.0
-    
-            for m in range(1, u_lag + 1):
-                for i in range(u_s):
-                    idx = k - m
-                    row[f"U{i}_minus{m}"] = u[idx, i] if idx >= 0 else 0.0
-    
-            rows.append(row)
-    
-        df = pd.DataFrame(rows)
-    
-        y_col = [f"Y{i}_minus{d+l}" for i in range(y_s) for l in range(1, y_lag + 1)]
-        u_col = [f"U{i}_minus{m}"   for i in range(u_s) for m in range(1, u_lag + 1)]
-    
-        df   = df[y_col + u_col]
-        y1   = df[y_col].iloc[:, :y_lag]
-        y2   = df[y_col].iloc[:, y_lag:]
-        u1   = df[u_col].iloc[:, :u_lag]
-        u2   = df[u_col].iloc[:, u_lag:]
-    
         return y1, y2, u1, u2
 
     def fit_ols(self, Ytr, Utr, y_lag, u_lag):
@@ -186,7 +145,7 @@ class model_pilot:
     #Rajout du delay en param
     def fit_poly_ridge2(self, Ytr, Utr, y_lag, u_lag, d=0, poly_d=2, lambda_ridge=1.0):
 
-        y1, y2, u1, u2 = self.get_lagged_matrix2(Ytr, Utr, y_lag, u_lag, d=d)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=d)
         X = np.column_stack([y1, y2, u1, u2])
 
         Y_true = np.asarray(Ytr)
@@ -214,7 +173,7 @@ class model_pilot:
     def fit_random_forest(self, Ytr, Utr, y_lag, u_lag, d=0, 
                       n_estimators=100, max_depth=None, random_state=42):
         
-        y1, y2, u1, u2 = self.get_lagged_matrix2(Ytr, Utr, y_lag, u_lag, d=d)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=d)
         X = np.column_stack([y1, y2, u1, u2])
 
         Y_true = np.asarray(Ytr)
@@ -374,8 +333,8 @@ class model_pilot:
     
     def test_fit2(self, Yts, Uts):
 
-        y1, y2, u1, u2 = self.get_lagged_matrix2(
-            Yts, Uts, self.y_lag, self.u_lag, d=self.d
+        y1, y2, u1, u2 = self.get_lagged_matrix(
+            Yts, Uts, self.y_lag, self.u_lag, dt=self.d
         )
         X = np.column_stack([y1, y2, u1, u2])
 
@@ -525,7 +484,7 @@ class model_pilot:
                 model_name="poly_ridge", n_splits=5):
         
         # Construire la matrice de features complète
-        y1, y2, u1, u2 = self.get_lagged_matrix2(Ytr, Utr, y_lag, u_lag, d=d)
+        y1, y2, u1, u2 = self.get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=d)
         X = np.column_stack([y1, y2, u1, u2])
         Y = np.asarray(Ytr)[-len(X):]
 

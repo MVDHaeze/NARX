@@ -329,61 +329,69 @@ class model_pilot:
 
     def predict_multistep(self, Uts):
         u = np.asarray(Uts)
-        if u.ndim == 1:
+        if u.ndim == 1: # for pilot 1 with single input
             u = u.reshape(-1, 1)
 
-        N        = len(u)
-        n_inputs = u.shape[1]
+        n_obs,n_inputs = u.shape
         y_lag    = self.y_lag
         u_lag    = self.u_lag
-        d        = self.dt
+        dt        = self.dt
 
-        y1_pred = np.zeros(N)
-        y2_pred = np.zeros(N)
+        y1_pred = np.zeros(n_obs)
+        y2_pred = np.zeros(n_obs)
 
-        t_min = max(y_lag + d, u_lag)
+        max_lag = max(y_lag + dt, u_lag)
 
-        for t in range(t_min, N - 1):
-            features = []
+        for t in range(max_lag, n_obs - 1):
+            simulated_values = []
 
             # Valeurs passées des sorties, ici donc ça devient nos prédictions
             for l in range(1, y_lag + 1):
-                idx = t - d - l
-                features.append(y1_pred[idx] if idx >= 0 else 0.0)
-            for l in range(1, y_lag + 1):
-                idx = t - d - l
-                features.append(y2_pred[idx] if idx >= 0 else 0.0)
+                step = t - dt - l
+                if step >= 0:
+                    simulated_values.append(y1_pred[step])
+                    simulated_values.append(y2_pred[step])
 
             for i in range(n_inputs):
                 for m in range(1, u_lag + 1):
-                    idx = t - m
-                    features.append(u[idx, i] if idx >= 0 else 0.0)
+                    step = t - m
+                    if step >= 0:
+                        simulated_values.append(u[step, i])
 
-            x = np.array(features).reshape(1, -1)
+            X = np.array(simulated_values).reshape(1, -1)
+
 
             if self.model == "poly_ridge":
-                x_transformed = self.model_transform.transform(x)
-                x_transformed = np.column_stack([np.ones(1), x_transformed])
+                X_transformed = self.model_transform.transform(X)
+                X_transformed = np.column_stack([np.ones(1), X_transformed])
             elif self.model == "random_forest":
-                x_transformed = x
-            elif self.model in ("rbf", "spline"):
-                x_transformed = self.model_transform.transform(x)
-                x_transformed = sm.add_constant(x_transformed)
+                X_transformed = X
+            elif self.model in ("rbf", "spline", "poly"):
+                X_transformed = self.model_transform.transform(X)
+                X_transformed = sm.add_constant(X_transformed)
             else:
-                x_transformed = sm.add_constant(x)
+                X_transformed = sm.add_constant(X)
 
             # Prédiction du pas suivant
-            y1_pred[t + 1] = self.model_y1.predict(x_transformed)[0]
-            y2_pred[t + 1] = self.model_y2.predict(x_transformed)[0]
+            y1_pred[t + 1] = self.model_y1.predict(X_transformed)[0]
+            y2_pred[t + 1] = self.model_y2.predict(X_transformed)[0]
 
-        self.df = pd.DataFrame({
+        df = pd.DataFrame({
             "y1_pred": y1_pred,
             "y2_pred": y2_pred
         })
+        self.df = df
+        return self
 
-        return self.df
+    def test_multistep(self, Yts):
+        df = self.df
+        Yts = np.asarray(Yts)
+        df["y1_true"] = Yts[:, 0]
+        df["y2_true"] = Yts[:, 1]
+        self.df = df
+        return self
 
-    def result(self):
+    def results(self):
         df = self.df
         y_true = df[["y1_true", "y2_true"]].to_numpy()
         y_pred = df[["y1_pred", "y2_pred"]].to_numpy()

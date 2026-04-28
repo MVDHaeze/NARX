@@ -336,7 +336,7 @@ class model_pilot:
         n_inputs = u.shape[1]
         y_lag    = self.y_lag
         u_lag    = self.u_lag
-        d        = self.d
+        d        = self.dt
 
         y1_pred = np.zeros(N)
         y2_pred = np.zeros(N)

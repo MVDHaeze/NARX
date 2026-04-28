@@ -164,7 +164,7 @@ class model_pilot:
         return self
 
     def fit_random_forest(self, Ytr, Utr, y_lag, u_lag, dt=0,
-                          n_estimators=100, max_depth=None, random_state=42):
+                          n_estimators=100, random_state=42):
         self.Y = Ytr
         self.U = Utr
         y1, y2, u1, u2 = get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
@@ -173,7 +173,7 @@ class model_pilot:
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
 
-        rf = RandomForestRegressor(n_estimators=n_estimators,max_depth=max_depth,random_state=random_state)
+        rf = RandomForestRegressor(n_estimators=n_estimators,random_state=random_state)
         self.model_y1 = rf.fit(X, Y_true[:, 0])
         self.model_y2 = rf.fit(X, Y_true[:, 1])
 
@@ -391,9 +391,9 @@ class model_pilot:
         return self
 
     def results(self):
-        df = self.df
-        y_true = df[["y1_true", "y2_true"]].to_numpy()
-        y_pred = df[["y1_pred", "y2_pred"]].to_numpy()
+        pred_df = self.df
+        y_true = pred_df[["y1_true", "y2_true"]].to_numpy()
+        y_pred = pred_df[["y1_pred", "y2_pred"]].to_numpy()
         mse = np.mean((y_true - y_pred) ** 2, axis=0)
         rmse = np.sqrt(mse)
         var = np.var(y_true, axis=0)
@@ -407,7 +407,7 @@ class model_pilot:
             "nmse_y2": nmse[1],
         }])
         df_mean = pd.DataFrame([{"mse_avg": np.mean(mse), "rmse_avg": np.mean(rmse), "nmse_avg": np.mean(nmse)}])
-        return df, df_mean
+        return df, df_mean, pred_df
 
     def evaluate_cv(self,Ytr, Utr, y_lag, u_lag, d=0,
                     model_name="poly_ridge"):
@@ -484,34 +484,26 @@ class model_pilot:
 
                 cv_y1 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 0])
                 cv_y2 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 1])
-                y1_pred = cv_y1.predict(X_ts)
-                y2_pred = cv_y2.predict(X_ts)
 
             elif model == "random_forest":
-                cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
+                cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0]) #certes c'est pas une transformation
                 cv_y2 = self.model_transform.fit(X_tr, Y_tr[:, 1])
-                y1_pred = cv_y1.predict(X_ts)
-                y2_pred = cv_y2.predict(X_ts)
 
             elif model in ("rbf", "spline", "poly"):
                 # Train
                 X_tr = self.model_transform.transform(X_tr)
                 # Test
                 X_ts = self.model_transform.transform(X_ts)
-
                 cv_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
                 cv_y2 = sm.OLS(Y_tr[:, 0], X_tr).fit()
-
-                y1_pred = cv_y1.predict(X_ts)
-                y2_pred = cv_y2.predict(X_ts)
             else:
                 X_tr = X_tr
                 X_ts = X_ts
                 cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
                 cv_y2 = self.model_transform.fit(X_ts, Y_ts[:, 1])
-                y1_pred = cv_y1.predict(X_ts)
-                y2_pred = cv_y2.predict(X_ts)
 
+            y1_pred = cv_y1.predict(X_ts)
+            y2_pred = cv_y2.predict(X_ts)
             nmse_y1 = np.mean((Y_ts[:, 0] - y1_pred) ** 2) / np.var(Y_ts[:, 0])
             nmse_y2 = np.mean((Y_ts[:, 1] - y2_pred) ** 2) / np.var(Y_ts[:, 1])
             results.append((nmse_y1 + nmse_y2) / 2)

@@ -64,6 +64,7 @@ class model_pilot:
         self.model = None
         self.model_transform = None
         self.df = None
+        self.alpha = None
 
     def fit_ols(self, Ytr, Utr, y_lag, u_lag, dt=0):
         """
@@ -136,6 +137,12 @@ class model_pilot:
         """
         self.Y = Ytr
         self.U = Utr
+        self.y_lag = y_lag
+        self.u_lag = u_lag
+        self.dt = dt
+        self.alpha = lambda_ridge
+        self.model = "poly_ridge"
+
         y1, y2, u1, u2 = get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
 
@@ -150,10 +157,9 @@ class model_pilot:
 
         self.model_y1 = Ridge(alpha=lambda_ridge).fit(X_poly_mat, Y_true[:, 0])
         self.model_y2 = Ridge(alpha=lambda_ridge).fit(X_poly_mat, Y_true[:, 1])
-        self.y_lag = y_lag
-        self.u_lag = u_lag
-        self.dt = dt
-        self.model = "poly_ridge"
+
+
+
         self.model_transform = poly
         return self
 
@@ -167,23 +173,15 @@ class model_pilot:
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
 
-        # Deux modèles séparés — un pour f1, un pour f2
-        self.model_y1 = RandomForestRegressor(
-            n_estimators=n_estimators,
-            max_depth=max_depth,
-            random_state=random_state
-        ).fit(X, Y_true[:, 0])
-
-        self.model_y2 = RandomForestRegressor(
-            n_estimators=n_estimators,
-            max_depth=max_depth,
-            random_state=random_state
-        ).fit(X, Y_true[:, 1])
+        rf = RandomForestRegressor(n_estimators=n_estimators,max_depth=max_depth,random_state=random_state)
+        self.model_y1 = rf.fit(X, Y_true[:, 0])
+        self.model_y2 = rf.fit(X, Y_true[:, 1])
 
         self.y_lag = y_lag
         self.u_lag = u_lag
         self.dt = dt
         self.model = "random_forest"
+        self.model_transform = rf
         # self.model_transform = None  # pas de transformation des features
 
         return self
@@ -461,6 +459,7 @@ class model_pilot:
         y_lag = self.y_lag
         u_lag = self.u_lag
         dt = self.dt
+        model = self.model
 
         # Construire la matrice de features complète
         y1, y2, u1, u2 = get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt=dt)
@@ -474,38 +473,47 @@ class model_pilot:
             X_tr, X_ts = X[train_idx], X[test_idx]
             Y_tr, Y_ts = Y[train_idx], Y[test_idx]
 
-            if self.model == "poly_ridge":
+            if model == "poly_ridge":
+                alpha = self.alpha
                 # Train
-                X_tr = self.model_transform.transform(X_tr)
                 X_tr = np.column_stack([np.ones(len(X_tr)), X_tr])
+                X_tr = self.model_transform.fit_transform(X_tr)
                 # Test
+                X_ts = np.column_stack([np.ones(len(X_ts)), X_ts])
                 X_ts = self.model_transform.transform(X_ts)
-                X_ts = np.column_stack([np.ones(len(X_tr)), X_ts])
-            elif self.model in ("rbf", "spline", "poly"):
+
+                cv_y1 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 0])
+                cv_y2 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 1])
+                y1_pred = cv_y1.predict(X_ts)
+                y2_pred = cv_y2.predict(X_ts)
+
+            elif model == "random_forest":
+                cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
+                cv_y2 = self.model_transform.fit(X_tr, Y_tr[:, 1])
+                y1_pred = cv_y1.predict(X_ts)
+                y2_pred = cv_y2.predict(X_ts)
+
+            elif model in ("rbf", "spline", "poly"):
                 # Train
                 X_tr = self.model_transform.transform(X_tr)
                 # Test
                 X_ts = self.model_transform.transform(X_ts)
+
+                cv_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
+                cv_y2 = sm.OLS(Y_tr[:, 0], X_tr).fit()
+
+                y1_pred = cv_y1.predict(X_ts)
+                y2_pred = cv_y2.predict(X_ts)
             else:
                 X_tr = X_tr
                 X_ts = X_ts
-            cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
-            cv_y2 = self.model_transform.fit(X_ts, Y_ts[:, 1])
-            y1_pred = cv_y1.predict(X_ts)
-            y2_pred = cv_y2.predict(X_ts)
+                cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
+                cv_y2 = self.model_transform.fit(X_ts, Y_ts[:, 1])
+                y1_pred = cv_y1.predict(X_ts)
+                y2_pred = cv_y2.predict(X_ts)
 
-            # c'est moche et degueu
-            mse1 = np.mean((Y_ts[:, 0] - y1_pred) ** 2, axis=0)
-            mse2 = np.mean((Y_ts[:, 1] - y2_pred) ** 2, axis=0)
-            rmse1 = np.sqrt(mse1)
-            rmse2 = np.sqrt(mse2)
-            var1 = np.var(Y_ts[:, 0])
-            var2 = np.var(Y_ts[:, 1])
-            nmse1 = mse1 / var1
-            nmse2 = mse2 / var2
-            results.append((nmse1 + nmse2) / 2)
+            nmse_y1 = np.mean((Y_ts[:, 0] - y1_pred) ** 2) / np.var(Y_ts[:, 0])
+            nmse_y2 = np.mean((Y_ts[:, 1] - y2_pred) ** 2) / np.var(Y_ts[:, 1])
+            results.append((nmse_y1 + nmse_y2) / 2)
 
-        cv_mean = np.mean(results)
-        cv_var = np.std(results)
-
-        return cv_mean, cv_var
+        return np.mean(results), np.std(results)

@@ -1,10 +1,5 @@
 
 import numpy as np
-from sklearn.preprocessing import PolynomialFeatures
-from sklearn.linear_model import Ridge
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import TimeSeriesSplit
-from Project.mimo.model import get_lagged_matrix
 
 # Deprecated
 def get_aic(y,y_hat,par):

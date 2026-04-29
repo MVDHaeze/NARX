@@ -49,6 +49,9 @@ def softsign_transform(x):
 def softersign_transform(x, cut=10):
     return x / (1 + abs(x)) / cut
 
+def normalize_transform(x):
+    x = (x - np.mean(x))/np.var(x)
+    return x
 
 def get_narx2_data(var=1, split=0.8, n=1000,hurtlocker = "softer", hurtlocker_cut = 10):
     """

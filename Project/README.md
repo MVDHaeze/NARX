@@ -6,7 +6,7 @@ This project is focus on the identification of discrete-time Multi-Input Multi-O
 eXogenous (NARX) models.
 
 The objective is to design a machine learning pipeline to learn about the two nonlinear functions used in an unknown MIMO (2x2).
-Part of this objective, is the identification of the lags for both inputs and outputs and the latency/deadtime of the signal.
+Step includes identification of the lags for both inputs and outputs and the latency/deadtime of the signal, quality of various predictions models and creation of ML pipelines.
 
 ### Project Architecture (à mettre à jour une fois ordonné)
 
@@ -22,8 +22,9 @@ Part of this objective, is the identification of the lags for both inputs and ou
 
 ### Group Members
 
-- **[Maxime Vanden Haezevelde](https://github.com/MVDHaeze)** - *MA1, Master en statistique*
-- **Giorgio LICCIARDELLO** - *MA1, Master en statistique*
+- **[Maxime Vanden Haezevelde](https://github.com/MVDHaeze)** - MA1, Master en statistique *(BA Ingénieur de Gestion 2015)*
+- **Giorgio LICCIARDELLO** - MA1, Master en statistique *(BA Ingénieur de Gestion 2025)*
+- **Troisième membre** - ?
 
 ### References
 

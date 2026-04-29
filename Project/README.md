@@ -8,6 +8,11 @@ eXogenous (NARX) models.
 The objective is to design a machine learning pipeline to learn about the two nonlinear functions used in an unknown MIMO (2x2).
 Step includes identification of the lags for both inputs and outputs and the latency/deadtime of the signal, quality of various predictions models and creation of ML pipelines.
 
+### Project Deliverables
+Within the root folder, you can find the two expected deliverables for the project:
+- **report.ipynb** contains a summary of the various tasks performed throughout the project along with some explanation on decisions taken at various steps. To avoid a particularly long report, additional exploration and test conducted during the project are left in their respective notebooks. If needed, we redirect the reader toward those notebooks in case of more information is needed.
+- **submission.npz** is the numpy archive containing our final predictions. 
+
 ### Project Architecture (à mettre à jour une fois ordonné)
 
 ```bash

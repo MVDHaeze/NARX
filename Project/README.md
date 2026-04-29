@@ -13,21 +13,21 @@ Within the root folder, you can find the two expected deliverables for the proje
 - **report.ipynb** contains a summary of the various tasks performed throughout the project along with some explanation on decisions taken at various steps. To avoid a particularly long report, additional exploration and test conducted during the project are left in their respective notebooks. If needed, we redirect the reader toward those notebooks in case of more information is needed.
 - **submission.npz** is the numpy archive containing our final predictions. 
 
-### Project Architecture (à mettre à jour une fois ordonné)
+### Project Architecture (à mettre à jour une fois sur le repo officiel)
 
 ```bash
 ├───data
-├───Gio
 │   
 ├───mimo
 │   
 ├───notebooks
+│   
 └───references
 ```
 
 ### Group Members
 
-- **[Maxime Vanden Haezevelde](https://github.com/MVDHaeze)** - MA1, Master en statistique *(BA Ingénieur de Gestion 2015)*
+- **[Maxime Vanden Haezevelde](https://github.com/MVDHaeze)** - MA1, Master en statistique *(BA Ingénieur de Gestion 2016)*
 - **Giorgio LICCIARDELLO** - MA1, Master en statistique *(BA Ingénieur de Gestion 2025)*
 - **Troisième membre** - ?
 

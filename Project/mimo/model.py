@@ -36,13 +36,13 @@ def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):
                 row[f"Y{i}_minus{dt + l}"] = y[k - l - dt, i] if k - l - dt >= 0 else 0.0
         for m in range(1, u_lag + 1):
             for i in range(u_s):
-                row[f"U{i}_minus{dt + m}"] = u[k - m, i] if k - m >= 0 else 0.0
+                row[f"U{i}_minus{m}"] = u[k - m, i] if k - m >= 0 else 0.0
         rows.append(row)
 
     df = pd.DataFrame(rows)
 
     y_col = [f"Y{i}_minus{dt + l}" for i in range(y_s) for l in range(1, y_lag + 1)]
-    u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)]
+    u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)] #pb vient d'ici
 
     df = df[y_col + u_col]
     y1 = df[y_col].iloc[:, :y_lag]
@@ -80,7 +80,7 @@ class model_pilot:
         self.U = Utr
         y1, y2, u1, u2 = get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
-        reg = LinearRegression()
+        reg = LinearRegression() # obsolete?
 
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]

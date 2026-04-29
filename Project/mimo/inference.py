@@ -4,6 +4,8 @@ import numpy as np
 from scipy.signal import correlate
 from itertools import product
 from sklearn.linear_model import LinearRegression
+from Project.mimo.model import get_lagged_matrix
+import statsmodels.api as sm
 
 def lag_estimation_pacf(Ytr):
     """
@@ -73,106 +75,46 @@ def lag_estimation_ccf_output(Ytr):
         lag_df.at["Ytr_{}".format(i),"Ytr_{}".format(j)] = lag_hat
     return lag_df
 
-# Deprecated
-def dict_iter(d):
-    for v in product(*d.values()):
-        yield dict(zip(d.keys(), v))
-
-# Deprecated
-def grid_param(y, u, max_poly_d=2, max_lag=4):
-    """
-    Generate a dataframe containing combinaison of lags for the output and the input, plus a value for the polynomial degree to be used in polynomial adjustment
-
-    :param y: output df
-    :param u: input df
-    :param max_poly_d: maximum of polynomial degree for polynomial adjustment
-    :param max_lag: if estimated lag on observation return zero lags, arbitrarily generate some
-    :return: a dataframe containing the polynome degree, the output (y_1 and y_2) lags and the input (u_1 and u_2) lags
-
-    Comment: could be improved with vectorization instead of loops ^^
-    """
-
-    if max_poly_d > 5:
-        raise ValueError("risk of overfitting")
-    if len(u) != len(y):
-        raise ValueError("input and output must have same length")
-
-    hyperparam_dict = {}
-    poly_d = range(0, max_poly_d + 1)  # to include max poly in the iteration
-    hyperparam_dict["poly_d"] = poly_d
-
-    for i in range(0, len(list(y))):
-        lag, low, high = lag_estimation_pacf(y[i])
-        if lag != 0:
-            lag_range = range(low, high + 1)
-            hyperparam_dict["lag_ytr{}".format(i)] = lag_range
-        else:  # generate arbitrary grid of lags if the estimation is zero
-            lag_range = range(1,max_lag) # forced to initiate the grid, should find a way to make it work without excluding lag (1,0) ot (0,1)
-            hyperparam_dict["lag_ytr{}".format(i)] = lag_range
-    for j in range(0, len(list(u))):
-        lag, low, high = lag_estimation_pacf(u[j])
-        if lag != 0:
-            lag_range = range(low, high + 1)
-            hyperparam_dict["lag_utr{}".format(j)] = lag_range
-        else:  # generate arbitrary grid of lags if the estimation is zero
-            lag_range = range(1,max_lag)
-            hyperparam_dict["lag_utr{}".format(j)] = lag_range
-
-    param_grid = []
-    for param in dict_iter(hyperparam_dict):
-        param_grid.append(param)
-
-    param_grid_df = pd.DataFrame(param_grid)
-
-    return param_grid_df
-
 #grid param mais avec delay + donne meilleur combi
-def grid_search(Ytr, Utr, d_values=[0,1,2], na_values=[1,2,3,4], 
+def lag_grid_search(Ytr, Utr, d_values=[0,1,2], na_values=[1,2,3,4],
                 nb_values=[1,2,3,4], val_split=0.8):
-    
-    from Project.mimo.model import model_pilot
 
     cutoff  = int(len(Ytr) * val_split)
-    Ytr_tr  = Ytr.iloc[:cutoff]
-    Ytr_val = Ytr.iloc[cutoff:]
-    Utr_tr  = Utr.iloc[:cutoff]
-    Utr_val = Utr.iloc[cutoff:]
+    Ytr_tr  = Ytr[:cutoff,]
+    Ytr_val = Ytr[cutoff:,]
+    Utr_tr  = Utr[:cutoff,]
+    Utr_val = Utr[cutoff:,]
 
     results = []
 
-    for d in d_values:
-        for na in na_values:
-            for nb in nb_values:
+    for d, na, nb in product(d_values, na_values, nb_values):
+        # Get regressors
+        y1_tr, y2_tr, u1_tr, u2_tr = get_lagged_matrix(Ytr_tr, Utr_tr, na, nb, dt=d)
+        y1_vl, y2_vl, u1_vl, u2_vl = get_lagged_matrix(Ytr_val, Utr_val, na, nb, dt=d)
 
-                m = model_pilot()
-                y1_tr, y2_tr, u1_tr, u2_tr = m.get_lagged_matrix2(
-                    Ytr_tr, Utr_tr, na, nb, d=d
-                )
-                y1_vl, y2_vl, u1_vl, u2_vl = m.get_lagged_matrix2(
-                    Ytr_val, Utr_val, na, nb, d=d
-                )
+        X_tr  = np.column_stack([y1_tr, y2_tr, u1_tr, u2_tr])
+        X_vl  = np.column_stack([y1_vl, y2_vl, u1_vl, u2_vl])
+        Y_tr  = np.asarray(Ytr_tr)[-len(X_tr):]
+        Y_vl  = np.asarray(Ytr_val)[-len(X_vl):]
 
-                X_tr  = np.column_stack([y1_tr, y2_tr, u1_tr, u2_tr])
-                X_vl  = np.column_stack([y1_vl, y2_vl, u1_vl, u2_vl])
-                Y_tr  = np.asarray(Ytr_tr)[-len(X_tr):]
-                Y_vl  = np.asarray(Ytr_val)[-len(X_vl):]
+        # On fit une regression sur chaque output individuellement
+        reg_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
+        reg_y2 = sm.OLS(Y_tr[:, 0], X_tr).fit()
 
-                reg_y1 = LinearRegression().fit(X_tr, Y_tr[:, 0])
-                reg_y2 = LinearRegression().fit(X_tr, Y_tr[:, 1])
+        pred_y1 = reg_y1.predict(X_vl)
+        pred_y2 = reg_y2.predict(X_vl)
 
-                nmse_y1 = (np.mean((Y_vl[:, 0] - reg_y1.predict(X_vl))**2) 
-                           / np.var(Y_vl[:, 0]))
-                nmse_y2 = (np.mean((Y_vl[:, 1] - reg_y2.predict(X_vl))**2) 
-                           / np.var(Y_vl[:, 1]))
+        nmse_y1 = (np.mean((Y_vl[:, 0] - pred_y1)**2)/ np.var(Y_vl[:, 0]))
+        nmse_y2 = (np.mean((Y_vl[:, 1] - pred_y2)**2)/ np.var(Y_vl[:, 1]))
 
-                results.append({
-                    'd'        : d,
-                    'na'       : na,
-                    'nb'       : nb,
-                    'nmse_y1'  : nmse_y1,
-                    'nmse_y2'  : nmse_y2,
-                    'nmse_mean': (nmse_y1 + nmse_y2) / 2
-                })
+        results.append({
+            'd'        : d,
+            'na'       : na,
+            'nb'       : nb,
+            'nmse_y1'  : nmse_y1,
+            'nmse_y2'  : nmse_y2,
+            'nmse_mean': (nmse_y1 + nmse_y2) / 2
+        })
 
     # Trie par NMSE moyen
     results_df = (pd.DataFrame(results)

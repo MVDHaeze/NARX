@@ -36,24 +36,7 @@ def get_narx1_data(var=1, split=0.8, n=1000):
 
     return Ytr, Yts, Utr, Uts
 
-
-def softsign_transform(x):
-    """
-    Rescale data point between [-1, 1] using a softsign transformation.
-
-    :param x: array to transform
-    :return: transformed array
-    """
-    return x / (1 + abs(x))
-
-def softersign_transform(x, cut=10):
-    return x / (1 + abs(x)) / cut
-
-def normalize_transform(x):
-    x = (x - np.mean(x))/np.var(x)
-    return x
-
-def get_narx2_data(var=1, split=0.8, n=1000,hurtlocker = "softer", hurtlocker_cut = 10):
+def get_narx2_data(var=1, split=0.8, n=1000):
     """
     Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
 
@@ -97,17 +80,16 @@ def get_narx2_data(var=1, split=0.8, n=1000,hurtlocker = "softer", hurtlocker_cu
         num_y2_l = [y2[t], y2[t - 1], y2[t - 2], y2[t - 2] - 1, u1[t - 1]]
         num_y2 = (np.prod(num_y2_l) + u1[t])
         den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
-        if hurtlocker == "softer":
-            y1[t + 1] = softersign_transform(num_y1 / den_y1 + wn1[t + 1],hurtlocker_cut)
-            y2[t + 1] = softersign_transform(num_y2 / den_y2 + wn2[t + 1],hurtlocker_cut)
-        else:
-            y1[t + 1] = softsign_transform(num_y1 / den_y1 + wn1[t + 1])
-            y2[t + 1] = softsign_transform(num_y2 / den_y2 + wn2[t + 1])
+
+        y1[t + 1] = (num_y1 / den_y1 + wn1[t + 1])
+        y2[t + 1] = (num_y2 / den_y2 + wn2[t + 1])
+        y1[t + 1] = (y1[t + 1] - np.mean(y1))/ np.std(y1)
+        y2[t + 1] = (y2[t + 1] - np.mean(y2))/ np.std(y2)
 
     Y = np.column_stack([y1, y2])
     U = np.column_stack([u1,u2])
     cutoff_p = int (len(Y) * split)
     Ytr, Yts = Y[:cutoff_p], Y[cutoff_p:]  # Needed, cannot using train_test_split from sk due to the temporal nature of the data
     Utr, Uts = U[:cutoff_p], U[cutoff_p:]
-    
+
     return Ytr, Yts, Utr, Uts

@@ -40,7 +40,7 @@ def lag_estimation_ccf_mimo(Ytr, Utr):
     y_n, y_s = Ytr.shape  # n for #observations, s for #signal
     u_n, u_s = Utr.shape
     delays_df = pd.DataFrame()
-    timeline = np.arange(-u_n, y_n)
+    timeline = np.arange(-u_n+1, y_n)
     for i in range(y_s):
         for j in range(u_s):
             y_centered = Ytr[:,i] - np.mean(Ytr[:,i])

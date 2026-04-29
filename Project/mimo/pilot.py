@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-def get_narx1_data(var=1, split=0.8):
+def get_narx1_data(var=1, split=0.8, n=1000):
     """
     Generate data for the first NARX Pilot, specifying the variance for the white noise and the split between train/test data
 
@@ -15,7 +15,6 @@ def get_narx1_data(var=1, split=0.8):
     if var < 0:
         raise ValueError("var should be larger than 0")
     max_lag = 2
-    n = 1000
     # White Noise
     wn1 = np.random.normal(0, np.sqrt(var), n)
     wn2 = np.random.normal(0, np.sqrt(var), n)
@@ -29,13 +28,11 @@ def get_narx1_data(var=1, split=0.8):
         y1[t + 1] = (0.5 * y2[t - 1]) + np.sin(y2[t]) + 0.3 * u[t - 1] + wn1[t + 1]
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
 
-    Y = list(zip(y1, y2))
+    Y = np.column_stack([y1, y2])
+    U = np.column_stack([u]) # ou bien [u,u]?
     cutoff_p = int(len(Y) * split)
-    df_Y = pd.DataFrame(Y)
-    df_U = pd.DataFrame(u)
-    Ytr, Yts = df_Y.loc[:cutoff_p], df_Y.loc[
-        cutoff_p:]  # Needed, cannot using train_test_split from sk due to the temporal nature of the data
-    Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
+    Ytr, Yts = Y[:cutoff_p], Y[cutoff_p:]  # Needed, cannot using train_test_split from sk due to the temporal nature of the data
+    Utr, Uts = U[:cutoff_p], U[cutoff_p:]
 
     return Ytr, Yts, Utr, Uts
 
@@ -53,7 +50,7 @@ def softersign_transform(x, cut=10):
     return x / (1 + abs(x)) / cut
 
 
-def get_narx2_data(var=1, split=0.8, hurtlocker = "softer", hurtlocker_cut = 10):
+def get_narx2_data(var=1, split=0.8, n=1000,hurtlocker = "softer", hurtlocker_cut = 10):
     """
     Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
 
@@ -68,7 +65,6 @@ def get_narx2_data(var=1, split=0.8, hurtlocker = "softer", hurtlocker_cut = 10)
     if var < 0:
         raise ValueError("var should be larger than 0")
     lag = 2
-    n = 1000
     # White Noise
     wn1 = np.random.normal(0, np.sqrt(var), n)
     wn2 = np.random.normal(0, np.sqrt(var), n)
@@ -77,20 +73,20 @@ def get_narx2_data(var=1, split=0.8, hurtlocker = "softer", hurtlocker_cut = 10)
     sigma1 = 0.4  # np.var(Utr_1)
     mu2 = 0  # np.mean(Utr_2)
     sigma2 = 0.4  # np.var(Utr_2)
-    u1, u2 = np.random.normal(mu1, sigma1, n + lag), np.random.normal(mu2, sigma2,
-                                                                      n + lag)  # need refinement, cf: exploration
+    u1, u2 = np.random.normal(mu1, sigma1, n), np.random.normal(mu2, sigma2,
+                                                                      n)  # need refinement, cf: exploration
     # Dual Output
-    y1, y2 = np.zeros(n + lag), np.zeros(n + lag)  # pre-populate the arrays
+    y1, y2 = np.zeros(n), np.zeros(n)  # pre-populate the arrays
     for t in range(lag, n - lag):  # to refactor
-        num_y1 = y1[t] * y1[t-1] * y1[t-2] * (y1[t-2] - 1) * u2[t-1] + u2[t]
-        den_y1 = 1 + y2[t - 1] ** 2 + y2[t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num
-        y1[t + 1] = num_y1 / den_y1 + wn1[t + 1]
+        # num_y1 = y1[t] * y1[t-1] * y1[t-2] * (y1[t-2] - 1) * u2[t-1] + u2[t]
+        # den_y1 = 1 + y2[t - 1] ** 2 + y2[t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num
+        # y1[t + 1] = num_y1 / den_y1 + wn1[t + 1]
+        #
+        # num_y2 = y2[t] * y2[t-1] * y2[t-2] * (y2[t-2] - 1) * u1[t-1] + u1[t]
+        # den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
+        # y2[t + 1] = num_y2 / den_y2 + wn2[t + 1]
 
-        num_y2 = y2[t] * y2[t-1] * y2[t-2] * (y2[t-2] - 1) * u1[t-1] + u1[t]
-        den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
-        y2[t + 1] = num_y2 / den_y2 + wn2[t + 1]
-
-    """ num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
+        num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
         num_y1 = (np.prod(num_y1_l) + u2[t])
         den_y1 = 1 + y2[t - 1] ** 2 + y2[
             t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num -> no pacf -> mix with hard clip
@@ -104,15 +100,11 @@ def get_narx2_data(var=1, split=0.8, hurtlocker = "softer", hurtlocker_cut = 10)
         else:
             y1[t + 1] = softsign_transform(num_y1 / den_y1 + wn1[t + 1])
             y2[t + 1] = softsign_transform(num_y2 / den_y2 + wn2[t + 1])
-    """
 
-    Y = list(zip(y1, y2))
-    U = list(zip(u1, u2))
+    Y = np.column_stack([y1, y2])
+    U = np.column_stack([u1,u2])
     cutoff_p = int (len(Y) * split)
-    df_Y = pd.DataFrame(Y)
-    df_U = pd.DataFrame(U)
-    Ytr, Yts = df_Y.loc[:cutoff_p], df_Y.loc[
-        cutoff_p:]  # Needed, cannot using train_test_spli from sk due to the temporal nature of the data
-    Utr, Uts = df_U.loc[:cutoff_p], df_U.loc[cutoff_p:]
+    Ytr, Yts = Y[:cutoff_p], Y[cutoff_p:]  # Needed, cannot using train_test_split from sk due to the temporal nature of the data
+    Utr, Uts = U[:cutoff_p], U[cutoff_p:]
     
     return Ytr, Yts, Utr, Uts

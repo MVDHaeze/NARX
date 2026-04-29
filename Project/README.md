@@ -1,4 +1,4 @@
-## System Identification for MIMO NARX models
+## System identification and prediction for MIMO NARX models
 
 ### Project Description
 This repository contains the deliverable for the 2025-2026 project in INFO-F-422: *Statistical foundations of machine learning*

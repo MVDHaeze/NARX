@@ -43,8 +43,8 @@ def lag_estimation_ccf_mimo(Ytr, Utr):
     timeline = np.arange(-u_n, y_n)
     for i in range(y_s):
         for j in range(u_s):
-            y_centered = Ytr[i] - np.mean(Ytr[i])
-            u_centered = Utr[j] - np.mean(Utr[j])
+            y_centered = Ytr[:,i] - np.mean(Ytr[:,i])
+            u_centered = Utr[:,j] - np.mean(Utr[:,j])
             corr = correlate(y_centered, u_centered, method='fft')
             delay_hat = timeline[np.argmax(np.abs(corr))]
             delays_df.at["Utr_{}".format(j), "Ytr_{}".format(i)] = delay_hat
@@ -66,8 +66,8 @@ def lag_estimation_ccf_output(Ytr):
     lag_df = pd.DataFrame()
     timeline = np.arange(-Ytr_n+1, Ytr_n)
     for i,j in product(range(Ytr_s),range(Ytr_s)):
-        Ytr_i_centered = Ytr[i] - np.mean(Ytr[i])
-        Ytr_j_centered = Ytr[j] - np.mean(Ytr[j])
+        Ytr_i_centered = Ytr[:,i] - np.mean(Ytr[:,i])
+        Ytr_j_centered = Ytr[:,j] - np.mean(Ytr[:,j])
         corr = correlate(Ytr_i_centered, Ytr_j_centered, method='fft')
         lag_hat = timeline[np.argmax(np.abs(corr))]
         lag_df.at["Ytr_{}".format(i),"Ytr_{}".format(j)] = lag_hat

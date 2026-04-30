@@ -12,3 +12,7 @@ def get_mse(y_true, y_pred):
     rmse = np.sqrt(mse)
     nmse = mse / np.var(y_true, axis=0)
     return rmse,nmse
+
+def standardize(x):
+    x = (x - np.mean(x))/np.var(x)
+    return x

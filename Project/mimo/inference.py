@@ -124,3 +124,11 @@ def lag_grid_search(Ytr, Utr, d_values, na_values,
     df = pd.DataFrame(results)
     return df
 
+def time_serialization(x, y, length):
+    X_ts, Y_ts = [], []
+
+    for i in range(len(x) - length):
+        X_ts.append(x[i:i+length])
+        Y_ts.append(y[i+length])
+
+    return np.array(X_ts), np.array(Y_ts)

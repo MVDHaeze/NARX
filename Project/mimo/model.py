@@ -219,10 +219,17 @@ class model_pilot:
 
         :return:
         """
-        residuals_y1 = self.model_y1.resid
-        residuals_y2 = self.model_y2.resid
-        fitted_vals_y1 = self.model_y1.fittedvalues
-        fitted_vals_y2 = self.model_y2.fittedvalues
+        if self.model == "random_forest":
+            df = self.df
+            residuals_y1=df["y1_true"]-df["y1_pred"]
+            residuals_y2=df["y2_true"]-df["y2_pred"]
+            fitted_vals_y1=df["y1_pred"]
+            fitted_vals_y2=df["y2_pred"]
+        else:
+            residuals_y1 = self.model_y1.resid
+            residuals_y2 = self.model_y2.resid
+            fitted_vals_y1 = self.model_y1.fittedvalues
+            fitted_vals_y2 = self.model_y2.fittedvalues
 
         # for fun
         theta = np.linspace(0, 2 * np.pi, 200)

@@ -65,6 +65,7 @@ class model_pilot:
         self.model_transform = None
         self.df = None
         self.alpha = None
+        self.poly_d = None
 
     def fit_ols(self, Ytr, Utr, y_lag, u_lag, dt=0):
         """
@@ -105,6 +106,7 @@ class model_pilot:
         """
         self.Y = Ytr
         self.U = Utr
+        self.poly_d = poly_d
         y1, y2, u1, u2 = get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
 
@@ -293,7 +295,7 @@ class model_pilot:
         self.model_transform = spline
         return self
 
-    def test_fit(self, Yts, Uts):
+    def predict_direct(self, Yts, Uts):
         """
         Test the fitted model using test data.
 

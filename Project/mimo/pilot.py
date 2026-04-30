@@ -72,7 +72,7 @@ def get_narx2_data(var=1, split=0.8, n=1000):
         # den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
         # y2[t + 1] = num_y2 / den_y2 + wn2[t + 1]
 
-        num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]]
+        num_y1_l = [y1[t], y1[t - 1], y1[t - 2], y1[t - 2] - 1, u2[t - 1]] if t > lag + 1 else 0
         num_y1 = (np.prod(num_y1_l) + u2[t])
         den_y1 = 1 + y2[t - 1] ** 2 + y2[
             t - 2] ** 2  # run overflow, exploding value -> normalize denominator? -> softsign num -> no pacf -> mix with hard clip

@@ -9,7 +9,7 @@ from sklearn.linear_model import Ridge
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
-
+from Project.mimo.measures import get_mse
 
 def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):
     """
@@ -396,21 +396,13 @@ class model_pilot:
         pred_df = self.df
         y_true = pred_df[["y1_true", "y2_true"]].to_numpy()
         y_pred = pred_df[["y1_pred", "y2_pred"]].to_numpy()
-        mse = np.mean((y_true - y_pred) ** 2, axis=0)
-        rmse = np.sqrt(mse)
-        var = np.var(y_true, axis=0)
-        nmse = mse / var
-        df = pd.DataFrame([{
-            "mse_y1": mse[0],
-            "mse_y2": mse[1],
-            "rmse_y1": rmse[0],
-            "rmse_y2": rmse[1],
-            "nmse_y1": nmse[0],
-            "nmse_y2": nmse[1],
-        }])
-        df_mean = pd.DataFrame([{"mse_avg": np.mean(mse), "rmse_avg": np.mean(rmse), "nmse_avg": np.mean(nmse)}])
-        return df, df_mean, pred_df
+        rmse,nmse = get_mse(y_true, y_pred)
+        rmse_mean = np.mean(rmse)
+        nmse_mean = np.mean(nmse)
+        df = pd.DataFrame([{"rmse_y1": rmse[0],"rmse_y2": rmse[1],"rmse_mean": rmse_mean,"nmse_y1": nmse[0],"nmse_y2": nmse[1],"nmse_mean": nmse_mean}])
+        return df, pred_df
 
+# deprecated
     def evaluate_cv(self,Ytr, Utr, y_lag, u_lag, d=0,
                     model_name="poly_ridge"):
 
@@ -426,14 +418,18 @@ class model_pilot:
             X_tr, X_ts = X[train_idx], X[test_idx]
             Y_tr, Y_ts = Y[train_idx], Y[test_idx]
 
-            if model_name == "poly_ridge":
-                poly = PolynomialFeatures(degree=2, include_bias=False)
+            if model_name == "poly":
+                poly = PolynomialFeatures(degree=self.poly_d, include_bias=False)
                 X_tr_poly = np.column_stack([np.ones(len(X_tr)),
                                              poly.fit_transform(X_tr)])
                 X_ts_poly = np.column_stack([np.ones(len(X_ts)),
                                              poly.transform(X_ts)])
-                m_y1 = Ridge(alpha=1.0, fit_intercept=False).fit(X_tr_poly, Y_tr[:, 0])
-                m_y2 = Ridge(alpha=1.0, fit_intercept=False).fit(X_tr_poly, Y_tr[:, 1])
+                m_y1 = sm.OLS(Y_tr[:, 0], X_tr_poly).fit()
+                m_y2 = sm.OLS(Y_tr[:, 1], X_tr_poly).fit()
+                #
+                # m_y1 = Ridge(alpha=1.0, fit_intercept=False).fit(X_tr_poly, Y_tr[:, 0])
+                # m_y2 = Ridge(alpha=1.0, fit_intercept=False).fit(X_tr_poly, Y_tr[:, 1])
+                #
                 y_pred1 = m_y1.predict(X_ts_poly)
                 y_pred2 = m_y2.predict(X_ts_poly)
 
@@ -484,6 +480,7 @@ class model_pilot:
                 X_ts = np.column_stack([np.ones(len(X_ts)), X_ts])
                 X_ts = self.model_transform.transform(X_ts)
 
+
                 cv_y1 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 0])
                 cv_y2 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 1])
 
@@ -510,4 +507,4 @@ class model_pilot:
             nmse_y2 = np.mean((Y_ts[:, 1] - y2_pred) ** 2) / np.var(Y_ts[:, 1])
             results.append((nmse_y1 + nmse_y2) / 2)
 
-        return np.mean(results), np.std(results)
+        return np.mean(results), np.var(results)

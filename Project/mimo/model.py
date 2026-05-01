@@ -520,8 +520,10 @@ class model_pilot:
 # Adaptation de la methode pour le pipeline sklearn
 def multistep_ahead_improved(Uts,y_lag,u_lag,dt,Ytr, model):
     Uts = np.asarray(Uts)
+    Ytr = np.asarray(Ytr)
     n_obs, n_inputs = Uts.shape
-    predictions  = np.zeros(n_obs)
+    n_outputs = Ytr.shape[1] if Ytr.ndim > 1 else 1
+    predictions  = np.zeros((n_obs, n_outputs))
     max_lag = max(y_lag + dt, u_lag)
 
     recursive_y = list(Ytr[:max_lag])  # load historical data (dernieres observations importantes = celle en lags)

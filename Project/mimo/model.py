@@ -9,7 +9,8 @@ from sklearn.linear_model import Ridge
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
-from Project.mimo.measures import get_mse
+from Project.mimo.measures import get_mse, standardize
+
 
 def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):
     """
@@ -515,3 +516,25 @@ class model_pilot:
             results.append((nmse_y1 + nmse_y2) / 2)
 
         return np.mean(results), np.var(results)
+
+# Adaptation de la methode pour le pipeline sklearn
+def multistep_ahead_improved(Uts,y_lag,u_lag,dt,Ytr, model):
+    Uts = np.asarray(Uts)
+    n_obs, n_inputs = Uts.shape
+    predictions  = np.zeros(n_obs)
+    max_lag = max(y_lag + dt, u_lag)
+
+    recursive_y = list(Ytr[:max_lag])  # load historical data (dernieres observations importantes = celle en lags)
+    recursive_u = list(Uts[:u_lag]) # decalage au départ
+
+    for t in range(n_obs):
+        y_lagged = recursive_y[-y_lag:] # va récupere les dernieres valeurs de Ytr
+        u_lagged = recursive_u[-u_lag:] # decallage entre intut et output
+        regressors = np.concatenate([y_lagged,u_lagged])
+        recursive_pred = model.predict(regressors.reshape(1,-1))[0]
+        recursive_pred = np.clip(recursive_pred, -5, 5) # solution de dernier recours
+        recursive_y.append(recursive_pred)
+        recursive_u.append(Uts[t])
+        predictions[t] = recursive_pred
+
+    return predictions

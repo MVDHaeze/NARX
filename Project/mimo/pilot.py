@@ -1,6 +1,9 @@
 import numpy as np
 import pandas as pd
 
+from Project.mimo.measures import softsign
+
+
 def get_narx1_data(var=1, split=0.8, n=1000):
     """
     Generate data for the first NARX Pilot, specifying the variance for the white noise and the split between train/test data
@@ -36,7 +39,7 @@ def get_narx1_data(var=1, split=0.8, n=1000):
 
     return Ytr, Yts, Utr, Uts
 
-def get_narx2_data(var=1, split=0.8, n=1000):
+def get_narx2_data(var=1, split=0.8, n=1000, hurtlocker="softsign",atvalue = 5):
     """
     Generate data for the second NARX Pilot, specifying the variance for the white noise and the split between train/test data
 
@@ -81,10 +84,18 @@ def get_narx2_data(var=1, split=0.8, n=1000):
         num_y2 = (np.prod(num_y2_l) + u1[t])
         den_y2 = 1 + y1[t - 1] ** 2 + y1[t - 2] ** 2
 
-        y1[t + 1] = (num_y1 / den_y1 + wn1[t + 1])
-        y2[t + 1] = (num_y2 / den_y2 + wn2[t + 1])
-        y1[t + 1] = (y1[t + 1] - np.mean(y1))/ np.std(y1)
-        y2[t + 1] = (y2[t + 1] - np.mean(y2))/ np.std(y2)
+        if hurtlocker == "hardclip": # non dérivable lorsque c'est clip, cf: méthode de regression et le pb avec les histogrammes
+            y1[t + 1] = np.clip((num_y1 / den_y1 + wn1[t + 1]), -atvalue, atvalue)
+            y2[t + 1] = np.clip((num_y2 / den_y2 + wn2[t + 1]), -atvalue, atvalue)
+
+        if hurtlocker == "softclip": # bien mais ca atténue juste les angles
+            y1[t + 1] = atvalue * np.tanh((num_y1 / den_y1 + wn1[t + 1])/atvalue)
+            y2[t + 1] = atvalue * np.tanh((num_y2 / den_y2 + wn2[t + 1])/atvalue)
+
+        if hurtlocker == "softsign": # mieux plus de range dans les valeurs extremes
+            y1[t + 1] = softsign(num_y1 / den_y1 + wn1[t + 1])
+            y2[t + 1] = softsign(num_y2 / den_y2 + wn2[t + 1])
+
 
     Y = np.column_stack([y1, y2])
     U = np.column_stack([u1,u2])

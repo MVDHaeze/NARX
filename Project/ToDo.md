@@ -1,0 +1,15 @@
+- [ ] RF
+  - [ ] Pipeline RF P1
+  - [ ] Pipeline RF P2
+  - [ ] Pipeline RF Pred
+- [ ] Poly
+  - [ ] Pipeline Poly P1
+  - [ ] Pipeline Poly P2
+  - [X] Pipeline Poly Pred
+- [ ] NN
+  - [ ] Pipeline NN P1
+  - [ ] Pipeline NN P2
+  - [ ] Pipeline NN Pred
+- [ ] Simu
+  - [ ] Test Simu P1 (RF Poly NN)
+  - [ ] Test Simu P2 (RF Poly NN)

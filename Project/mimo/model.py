@@ -524,7 +524,10 @@ def multistep_ahead_improved(Uts,y_lag,u_lag,dt,Ytr, model):
     n_obs, n_inputs = Uts.shape
     n_outputs = Ytr.shape[1] if Ytr.ndim > 1 else 1
     predictions  = np.zeros((n_obs, n_outputs))
-    max_lag = max(y_lag + dt, u_lag)
+    # j'en ai trop marre, j'ai fait ca n'importe commun, je sais plus quoi est quoi list? int?
+    y_lag = int(max(y_lag)) if hasattr(y_lag, '__iter__') else int(y_lag)
+    u_lag = int(max(u_lag)) if hasattr(u_lag, '__iter__') else int(u_lag)
+    max_lag = max(y_lag, u_lag) # trop de pb avec les float et des list partout :(
 
     recursive_y = list(Ytr[:max_lag])  # load historical data (dernieres observations importantes = celle en lags)
     recursive_u = list(Uts[:u_lag]) # decalage au départ

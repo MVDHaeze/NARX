@@ -1,7 +1,0 @@
-- [ ] NN
-  - [ ] Pipeline NN P1
-  - [ ] Pipeline NN P2
-  - [ ] Pipeline NN Pred
-  - [ ] Plot P1
-  - [ ] Plot P2
-  - [ ] Plot Pred

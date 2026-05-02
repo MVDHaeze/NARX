@@ -29,7 +29,7 @@ def get_narx1_data(var=1, split=0.8, n=1000):
         y2[t + 1] = (0.5 * y1[t - 1]) + np.sin(y1[t]) + 0.2 * u[t] + wn2[t + 1]
 
     Y = np.column_stack([y1, y2])
-    U = np.column_stack([u]) # ou bien [u,u]?
+    U = np.column_stack([u,u]) # ou bien [u,u]?
     cutoff_p = int(len(Y) * split)
     Ytr, Yts = Y[:cutoff_p], Y[cutoff_p:]  # Needed, cannot using train_test_split from sk due to the temporal nature of the data
     Utr, Uts = U[:cutoff_p], U[cutoff_p:]

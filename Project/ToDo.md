@@ -2,14 +2,23 @@
   - [ ] Pipeline RF P1
   - [ ] Pipeline RF P2
   - [ ] Pipeline RF Pred
+  - [ ] Plot P1
+  - [ ] Plot P2
+  - [ ] Plot Pred
 - [ ] Poly
-  - [ ] Pipeline Poly P1
-  - [ ] Pipeline Poly P2
+  - [X] Pipeline Poly P1
+  - [X] Pipeline Poly P2
   - [X] Pipeline Poly Pred
+  - [X] Plot P1
+  - [X] Plot P2
+  - [ ] Plot Pred
 - [ ] NN
   - [ ] Pipeline NN P1
   - [ ] Pipeline NN P2
   - [ ] Pipeline NN Pred
+  - [ ] Plot P1
+  - [ ] Plot P2
+  - [ ] Plot Pred
 - [ ] Simu
   - [ ] Test Simu P1 (RF Poly NN)
   - [ ] Test Simu P2 (RF Poly NN)

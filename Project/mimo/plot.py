@@ -24,3 +24,28 @@ def poly_aic_bar(Par,Ytr,Utr):
     plt.ylabel("Mean AIC")
     plt.tight_layout()
     plt.show()
+
+def plot_simulation(Ytr,Yts,Yhat):
+    # Plot Pilot 1 Simulation
+    ts_y = np.concatenate([Ytr, Yts], axis=0)
+    lin_y = np.arange(len(ts_y))
+    PolyReg = np.concatenate([Ytr, Yhat], axis=0)
+
+    fig, axes = plt.subplots(2, 1, figsize=(20, 7), sharex=True)
+
+    axes[0].plot(lin_y[len(Ytr):], ts_y[len(Ytr):, 0], color="darkorange", label="y1 (test)")
+    axes[0].plot(lin_y[len(Ytr):], PolyReg[len(Ytr):, 0], color="purple", linestyle="-", label="Yhat 1")
+    axes[0].set_ylabel("y1")
+    axes[0].legend()
+    axes[0].grid("on")
+
+    axes[1].plot(lin_y[len(Ytr):], ts_y[len(Ytr):, 1], color="darkorange", label="y2 (test)")
+    axes[1].plot(lin_y[len(Ytr):], PolyReg[len(Ytr):, 1], color="purple", linestyle="-", label="Yhat 2")
+    axes[1].set_ylabel("y2")
+    axes[1].set_xlabel("Time step t")
+    axes[1].legend()
+    axes[1].grid("on")
+
+    fig.suptitle("NARX1 — Training set", fontsize=13)
+    plt.tight_layout()
+    plt.show()

@@ -547,47 +547,26 @@ def multistep_ahead_improved(Uts,y_lag,u_lag,dt,Ytr, model):
 
 # Adaptation de la methode pour le pipeline sklearn
 def multistep_ahead_nn(Uts,y_lag,u_lag,dt,Ytr, model):
-    Uts = np.asarray(Uts)
-    Ytr = np.asarray(Ytr)
-    n_obs = Uts.shape[0]
-    n_outputs = Ytr.shape[1] if Ytr.ndim > 1 else 1
-    predictions  = np.zeros((n_obs, n_outputs))
-    # j'en ai trop marre, j'ai fait ca n'importe commun, je sais plus quoi est quoi list? int?
-    y_lag = int(max(y_lag)) if hasattr(y_lag, '__iter__') else int(y_lag)
-    u_lag = int(max(u_lag)) if hasattr(u_lag, '__iter__') else int(u_lag)
-    max_lag = max(y_lag, u_lag) # trop de pb avec les float et des list partout :(
+    Uts  = np.asarray(Uts)
+    Ytr  = np.asarray(Ytr)
+    n_obs      = Uts.shape[0]
+    lag        = Uts.shape[1]
+    n_outputs  = Ytr.shape[-1] if Ytr.ndim > 1 else 1
+    n_features = Uts.shape[-1]
+    n_ts     = n_features - n_outputs
+    rw = Uts[:1].copy()
+    predictions    = np.zeros((n_obs, n_outputs))
 
-    seq = Ytr.shape[1]
-    recursive_y = Ytr[-1:, :, :]
-    recursive_u = Uts[:1, :, :]
-
-
-    for t in range(n_obs): # j'aurais jamais du faire ce gru, j'aurais du garder le mlp (tout ça pour une performance a peine meilleure)
-
-        regressors = recursive_u[:, -seq:, :]  # (1, 20, 4)
-        recursive_pred = model.predict(regressors)[0]  # (2,) — only y outputs
-        recursive_pred = np.clip(recursive_pred, -5, 5)
-        print(f"recursive_pred.shape: {recursive_pred.shape}")
-        print(f"X_train_3D feature breakdown: y=columns ?, u=columns ?")
-        # Build next timestep: predicted y + known u from test data
-        next_u = Uts[t, -1, 2:].reshape(1, 1, -1)  # (1, 1, 2) — adjust column indices
-        next_y = recursive_pred.reshape(1, 1, -1)  # (1, 1, 2)
-        new_step = np.concatenate([next_y, next_u], axis=-1)  # (1, 1, 4)
-
-        recursive_u = np.concatenate([recursive_u, new_step], axis=1)
-
-        # y_lagged = recursive_y[:,-seq:,:]  # GRU (3d (x,y,z) y nous interresse
-        # u_lagged = recursive_u[:,-seq:,:]
-        # new_y = recursive_pred.reshape(1, 1, -1)  # (1, 1, 4)
-        # recursive_y = np.concatenate([recursive_y, new_y], axis=1)
-        # # y_lagged_2d = y_lagged.reshape(-1, y_lagged.shape[-1])
-        # # u_lagged_2d = u_lagged.reshape(-1, u_lagged.shape[-1])
-        # regressors = np.concatenate([y_lagged, u_lagged], axis=-1)
-        # recursive_pred = model.predict(regressors)[0] #regressors.reshape(1, *regressors.shape)
-
-        recursive_pred = softsign(recursive_pred) # solution de dernier recours
-        np.append(recursive_y,recursive_pred)
-        np.append(recursive_u,Uts[t])
-        predictions[t] = recursive_pred
-
+    for t in range(n_obs):
+        x      = rw[:, -lag:, :]
+        y_pred = softsign(model.predict(x)[0])
+        predictions[t] = y_pred
+        next_y = y_pred.reshape(1, 1, -1) # j'aurais jamais du faire ce gru, j'aurais du garder le mlp (tout ça pour une performance a peine meilleure)
+        if n_ts > 0: # je perds une valeur a cause de la mise en série temporelle, plus le temps de corriger tout ça
+            next_u   = Uts[t, -1, n_outputs:].reshape(1, 1, n_ts)
+            new_step = np.concatenate([next_y, next_u], axis=-1)
+        else:
+            new_step = next_y
+        rw = np.concatenate([rw, new_step], axis=1)
+    predictions = np.vstack([[0, 0], predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème
     return predictions

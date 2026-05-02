@@ -25,22 +25,27 @@ def poly_aic_bar(Par,Ytr,Utr):
     plt.tight_layout()
     plt.show()
 
-def plot_simulation(Ytr,Yts,Yhat):
-    # Plot Pilot 1 Simulation
+def plot_simulation(Ytr,Yts,Yhat_test, Yhat_train):
+    # Plot Simulation
     ts_y = np.concatenate([Ytr, Yts], axis=0)
     lin_y = np.arange(len(ts_y))
-    PolyReg = np.concatenate([Ytr, Yhat], axis=0)
+    boundary = len(Ytr)
+    PolyReg = np.concatenate([Yhat_train, Yhat_test], axis=0)
 
     fig, axes = plt.subplots(2, 1, figsize=(20, 7), sharex=True)
 
-    axes[0].plot(lin_y[len(Ytr):], ts_y[len(Ytr):, 0], color="darkorange", label="y1 (test)")
-    axes[0].plot(lin_y[len(Ytr):], PolyReg[len(Ytr):, 0], color="purple", linestyle="-", label="Yhat 1")
+    axes[0].plot(lin_y[boundary:], ts_y[boundary:, 0], color="lightblue", label="y1 (test)")
+    axes[0].plot(lin_y[:boundary], ts_y[:boundary, 0], color="steelblue", label="y1 (test)")
+    axes[0].plot(lin_y[boundary:], PolyReg[boundary:, 0], color="purple", linestyle="-", label="Yhat 1")
+    axes[0].plot(lin_y[:boundary], PolyReg[:boundary, 0], color="violet", linestyle="-", label="Pilot 1 y1 fit")
     axes[0].set_ylabel("y1")
     axes[0].legend()
     axes[0].grid("on")
 
-    axes[1].plot(lin_y[len(Ytr):], ts_y[len(Ytr):, 1], color="darkorange", label="y2 (test)")
-    axes[1].plot(lin_y[len(Ytr):], PolyReg[len(Ytr):, 1], color="purple", linestyle="-", label="Yhat 2")
+    axes[1].plot(lin_y[boundary:], ts_y[boundary:, 1], color="lightblue", label="y2 (test)")
+    axes[1].plot(lin_y[:boundary], ts_y[:boundary, 1], color="steelblue", label="y1 (test)")
+    axes[1].plot(lin_y[boundary:], PolyReg[boundary:, 1], color="purple", linestyle="-", label="Yhat 2")
+    axes[1].plot(lin_y[:boundary], PolyReg[:boundary, 1], color="violet", linestyle="-", label="Pilot 1 y2 fit")
     axes[1].set_ylabel("y2")
     axes[1].set_xlabel("Time step t")
     axes[1].legend()

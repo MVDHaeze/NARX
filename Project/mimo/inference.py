@@ -105,7 +105,7 @@ def lag_grid_search(Ytr, Utr, d_values, na_values,
 
         # On fit une regression sur chaque output individuellement
         reg_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
-        reg_y2 = sm.OLS(Y_tr[:, 0], X_tr).fit()
+        reg_y2 = sm.OLS(Y_tr[:, 1], X_tr).fit() 
 
         pred_y1 = reg_y1.predict(X_vl)
         pred_y2 = reg_y2.predict(X_vl)

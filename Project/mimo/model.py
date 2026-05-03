@@ -502,12 +502,12 @@ class model_pilot:
                 # Test
                 X_ts = self.model_transform.transform(X_ts)
                 cv_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
-                cv_y2 = sm.OLS(Y_tr[:, 0], X_tr).fit()
+                cv_y2 = sm.OLS(Y_tr[:, 1], X_tr).fit()
             else:
                 X_tr = X_tr
                 X_ts = X_ts
                 cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
-                cv_y2 = self.model_transform.fit(X_ts, Y_ts[:, 1])
+                cv_y2 = self.model_transform.fit(X_tr, Y_tr[:, 1])
 
             y1_pred = cv_y1.predict(X_ts)
             y2_pred = cv_y2.predict(X_ts)

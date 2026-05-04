@@ -358,18 +358,18 @@ class model_pilot:
         for t in range(max_lag, n_obs - 1):
             simulated_values = []
 
-            # Valeurs passées des sorties, ici donc ça devient nos prédictions
+            # Valeurs passées des sorties — ordre groupé par signal pour correspondre à X d'entraînement
             for l in range(1, y_lag + 1):
                 step = t - dt - l
-                if step >= 0:
-                    simulated_values.append(y1_pred[step])
-                    simulated_values.append(y2_pred[step])
+                simulated_values.append(y1_pred[step] if step >= 0 else 0.0)
+            for l in range(1, y_lag + 1):
+                step = t - dt - l
+                simulated_values.append(y2_pred[step] if step >= 0 else 0.0)
 
             for i in range(n_inputs):
                 for m in range(1, u_lag + 1):
                     step = t - m
-                    if step >= 0:
-                        simulated_values.append(u[step, i])
+                    simulated_values.append(u[step, i] if step >= 0 else 0.0)
 
             X = np.array(simulated_values).reshape(1, -1)
 
@@ -502,12 +502,12 @@ class model_pilot:
                 # Test
                 X_ts = self.model_transform.transform(X_ts)
                 cv_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
-                cv_y2 = sm.OLS(Y_tr[:, 0], X_tr).fit()
+                cv_y2 = sm.OLS(Y_tr[:, 1], X_tr).fit()
             else:
                 X_tr = X_tr
                 X_ts = X_ts
                 cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])
-                cv_y2 = self.model_transform.fit(X_ts, Y_ts[:, 1])
+                cv_y2 = self.model_transform.fit(X_tr, Y_tr[:, 1])
 
             y1_pred = cv_y1.predict(X_ts)
             y2_pred = cv_y2.predict(X_ts)

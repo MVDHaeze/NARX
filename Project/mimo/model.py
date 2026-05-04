@@ -568,5 +568,5 @@ def multistep_ahead_nn(Uts,y_lag,u_lag,dt,Ytr, model):
         else:
             new_step = next_y
         rw = np.concatenate([rw, new_step], axis=1)
-    predictions = np.vstack([np.zeros((20,2)), predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème
+    #predictions = np.vstack([np.zeros((20,2)), predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème -> solution trouvé
     return predictions

@@ -559,7 +559,7 @@ def multistep_ahead_nn(Uts,y_lag,u_lag,dt,Ytr, model):
 
     for t in range(n_obs):
         x      = rw[:, -lag:, :]
-        y_pred = softsign(model.predict(x)[0])
+        y_pred = model.predict(x)[0]
         predictions[t] = y_pred
         next_y = y_pred.reshape(1, 1, -1) # j'aurais jamais du faire ce gru, j'aurais du garder le mlp (tout ça pour une performance a peine meilleure)
         if n_ts > 0: # je perds une valeur a cause de la mise en série temporelle, plus le temps de corriger tout ça
@@ -568,5 +568,5 @@ def multistep_ahead_nn(Uts,y_lag,u_lag,dt,Ytr, model):
         else:
             new_step = next_y
         rw = np.concatenate([rw, new_step], axis=1)
-    predictions = np.vstack([[0, 0], predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème
+    predictions = np.vstack([np.zeros((20,2)), predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème
     return predictions

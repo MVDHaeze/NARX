@@ -13,7 +13,7 @@ from torch.utils.data.dataset import TensorDataset
 class torch_pipeline(BaseEstimator, RegressorMixin):
     def __init__(self, model):
         self.model = model
-        self.max_epochs = 30
+        self.max_epochs = 100
         self.batch_size = 50
         self.criterion = nn.MSELoss()
         self.patience = 3
@@ -123,15 +123,13 @@ class MIMO(nn.Module):
         self.gru = nn.GRU(
             input_size=input_size,
             hidden_size=hidden_size,
-            num_layers=2,
+            num_layers=4,
             batch_first=True,
-            dropout=0.2
         )
 
         self.minions = nn.Sequential(
             nn.Linear(hidden_size, 64),
-            nn.Softsign(),
-            nn.Dropout(0.2),
+            nn.Tanh(),
             nn.Linear(64, output_size)
         )
 

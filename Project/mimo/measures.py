@@ -16,3 +16,6 @@ def get_mse(y_true, y_pred):
 def standardize(x):
     x = (x - np.mean(x))/np.var(x)
     return x
+
+def softsign(x):
+    return x / (1 + np.abs(x))

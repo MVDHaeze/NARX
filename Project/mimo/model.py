@@ -9,7 +9,7 @@ from sklearn.linear_model import Ridge
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
-from Project.mimo.measures import get_mse, standardize
+from Project.mimo.measures import get_mse, standardize, softsign
 
 
 def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):
@@ -358,18 +358,18 @@ class model_pilot:
         for t in range(max_lag, n_obs - 1):
             simulated_values = []
 
-            # Valeurs passées des sorties, ici donc ça devient nos prédictions
+            # Valeurs passées des sorties — ordre groupé par signal pour correspondre à X d'entraînement
             for l in range(1, y_lag + 1):
                 step = t - dt - l
-                if step >= 0:
-                    simulated_values.append(y1_pred[step])
-                    simulated_values.append(y2_pred[step])
+                simulated_values.append(y1_pred[step] if step >= 0 else 0.0)
+            for l in range(1, y_lag + 1):
+                step = t - dt - l
+                simulated_values.append(y2_pred[step] if step >= 0 else 0.0)
 
             for i in range(n_inputs):
                 for m in range(1, u_lag + 1):
                     step = t - m
-                    if step >= 0:
-                        simulated_values.append(u[step, i])
+                    simulated_values.append(u[step, i] if step >= 0 else 0.0)
 
             X = np.array(simulated_values).reshape(1, -1)
 
@@ -521,22 +521,52 @@ class model_pilot:
 def multistep_ahead_improved(Uts,y_lag,u_lag,dt,Ytr, model):
     Uts = np.asarray(Uts)
     Ytr = np.asarray(Ytr)
-    n_obs, n_inputs = Uts.shape
+    n_obs = Uts.shape[0]
     n_outputs = Ytr.shape[1] if Ytr.ndim > 1 else 1
     predictions  = np.zeros((n_obs, n_outputs))
-    max_lag = max(y_lag + dt, u_lag)
+    # j'en ai trop marre, j'ai fait ca n'importe commun, je sais plus quoi est quoi list? int?
+    y_lag = int(max(y_lag)) if hasattr(y_lag, '__iter__') else int(y_lag)
+    u_lag = int(max(u_lag)) if hasattr(u_lag, '__iter__') else int(u_lag)
+    max_lag = max(y_lag, u_lag) # trop de pb avec les float et des list partout :(
 
-    recursive_y = list(Ytr[:max_lag])  # load historical data (dernieres observations importantes = celle en lags)
-    recursive_u = list(Uts[:u_lag]) # decalage au départ
+    recursive_y = np.array(Ytr[:max_lag])  # load historical data (dernieres observations importantes = celle en lags)
+    recursive_u = np.array(Uts[:u_lag]) # decalage au départ
 
     for t in range(n_obs):
-        y_lagged = recursive_y[-y_lag:] # va récupere les dernieres valeurs de Ytr
-        u_lagged = recursive_u[-u_lag:] # decallage entre intut et output
-        regressors = np.concatenate([y_lagged,u_lagged])
+        y_lagged = recursive_y[-y_lag:,]  # va récupere les dernieres valeurs de Ytr
+        u_lagged = recursive_u[-u_lag:,]  # decallage entre intut et output
+        regressors = np.concatenate([y_lagged.reshape(-1),u_lagged.reshape(-1)])
         recursive_pred = model.predict(regressors.reshape(1,-1))[0]
-        recursive_pred = np.clip(recursive_pred, -5, 5) # solution de dernier recours
-        recursive_y.append(recursive_pred)
-        recursive_u.append(Uts[t])
+        recursive_pred = softsign(recursive_pred) # solution de dernier recours
+        np.append(recursive_y,recursive_pred)
+        np.append(recursive_u,Uts[t])
         predictions[t] = recursive_pred
 
+    return predictions
+
+
+# Adaptation de la methode pour le pipeline sklearn
+def multistep_ahead_nn(Uts,y_lag,u_lag,dt,Ytr, model):
+    Uts  = np.asarray(Uts)
+    Ytr  = np.asarray(Ytr)
+    n_obs      = Uts.shape[0]
+    lag        = Uts.shape[1]
+    n_outputs  = Ytr.shape[-1] if Ytr.ndim > 1 else 1
+    n_features = Uts.shape[-1]
+    n_ts     = n_features - n_outputs
+    rw = Uts[:1].copy()
+    predictions    = np.zeros((n_obs, n_outputs))
+
+    for t in range(n_obs):
+        x      = rw[:, -lag:, :]
+        y_pred = softsign(model.predict(x)[0])
+        predictions[t] = y_pred
+        next_y = y_pred.reshape(1, 1, -1) # j'aurais jamais du faire ce gru, j'aurais du garder le mlp (tout ça pour une performance a peine meilleure)
+        if n_ts > 0: # je perds une valeur a cause de la mise en série temporelle, plus le temps de corriger tout ça
+            next_u   = Uts[t, -1, n_outputs:].reshape(1, 1, n_ts)
+            new_step = np.concatenate([next_y, next_u], axis=-1)
+        else:
+            new_step = next_y
+        rw = np.concatenate([rw, new_step], axis=1)
+    predictions = np.vstack([[0, 0], predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème
     return predictions

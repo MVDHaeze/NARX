@@ -2,7 +2,8 @@ from itertools import product
 import pandas as pd
 from Project.mimo.model import *
 
-def poly_aic_bar(Par,Ytr,Utr):
+
+def poly_aic_bar(Par, Ytr, Utr):
     na = Par.head()["na"]
     nb = Par.head()["nb"]
     d = Par.head()["d"]
@@ -25,7 +26,8 @@ def poly_aic_bar(Par,Ytr,Utr):
     plt.tight_layout()
     plt.show()
 
-def plot_simulation(Ytr,Yts,Yhat_test, Yhat_train):
+
+def plot_simulation(Ytr, Yts, Yhat_test, Yhat_train):
     # Plot Simulation
     ts_y = np.concatenate([Ytr, Yts], axis=0)
     lin_y = np.arange(len(ts_y))

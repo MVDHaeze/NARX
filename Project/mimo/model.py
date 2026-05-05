@@ -43,7 +43,7 @@ def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):
     df = pd.DataFrame(rows)
 
     y_col = [f"Y{i}_minus{dt + l}" for i in range(y_s) for l in range(1, y_lag + 1)]
-    u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)] #pb vient d'ici
+    u_col = [f"U{i}_minus{l}" for i in range(u_s) for l in range(1, u_lag + 1)]  # pb vient d'ici
 
     df = df[y_col + u_col]
     y1 = df[y_col].iloc[:, :y_lag]
@@ -52,6 +52,7 @@ def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):
     u2 = df[u_col].iloc[:, u_lag:]
 
     return y1, y2, u1, u2
+
 
 class model_pilot:
     def __init__(self):
@@ -82,7 +83,7 @@ class model_pilot:
         self.U = Utr
         y1, y2, u1, u2 = get_lagged_matrix(Ytr, Utr, y_lag, u_lag, dt)
         X = np.column_stack([y1, y2, u1, u2])
-        reg = LinearRegression() # obsolete?
+        reg = LinearRegression()  # obsolete?
 
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
@@ -161,8 +162,6 @@ class model_pilot:
         self.model_y1 = Ridge(alpha=lambda_ridge).fit(X_poly_mat, Y_true[:, 0])
         self.model_y2 = Ridge(alpha=lambda_ridge).fit(X_poly_mat, Y_true[:, 1])
 
-
-
         self.model_transform = poly
         return self
 
@@ -176,7 +175,7 @@ class model_pilot:
         Y_true = np.asarray(Ytr)
         Y_true = Y_true[-len(X):]
 
-        rf = RandomForestRegressor(n_estimators=n_estimators,random_state=random_state)
+        rf = RandomForestRegressor(n_estimators=n_estimators, random_state=random_state)
         self.model_y1 = rf.fit(X, Y_true[:, 0])
         self.model_y2 = rf.fit(X, Y_true[:, 1])
 
@@ -222,10 +221,10 @@ class model_pilot:
         """
         if self.model == "random_forest":
             df = self.df
-            residuals_y1=df["y1_true"]-df["y1_pred"]
-            residuals_y2=df["y2_true"]-df["y2_pred"]
-            fitted_vals_y1=df["y1_pred"]
-            fitted_vals_y2=df["y2_pred"]
+            residuals_y1 = df["y1_true"] - df["y1_pred"]
+            residuals_y2 = df["y2_true"] - df["y2_pred"]
+            fitted_vals_y1 = df["y1_pred"]
+            fitted_vals_y2 = df["y2_pred"]
         else:
             residuals_y1 = self.model_y1.resid
             residuals_y2 = self.model_y2.resid
@@ -376,7 +375,7 @@ class model_pilot:
             if self.model == "poly_ridge":
                 X_transformed = self.model_transform.transform(X)
                 X_transformed = np.column_stack([np.ones(1), X_transformed])
-            elif self.model in ("rbf", "spline","poly"):
+            elif self.model in ("rbf", "spline", "poly"):
                 X_transformed = self.model_transform.transform(X)
             else:
                 X_transformed = X
@@ -404,14 +403,16 @@ class model_pilot:
         pred_df = self.df
         y_true = pred_df[["y1_true", "y2_true"]].to_numpy()
         y_pred = pred_df[["y1_pred", "y2_pred"]].to_numpy()
-        rmse,nmse = get_mse(y_true, y_pred)
+        rmse, nmse = get_mse(y_true, y_pred)
         rmse_mean = np.mean(rmse)
         nmse_mean = np.mean(nmse)
-        df = pd.DataFrame([{"rmse_y1": rmse[0],"rmse_y2": rmse[1],"rmse_mean": rmse_mean,"nmse_y1": nmse[0],"nmse_y2": nmse[1],"nmse_mean": nmse_mean}])
+        df = pd.DataFrame(
+            [{"rmse_y1": rmse[0], "rmse_y2": rmse[1], "rmse_mean": rmse_mean, "nmse_y1": nmse[0], "nmse_y2": nmse[1],
+              "nmse_mean": nmse_mean}])
         return df, pred_df
 
-# deprecated
-    def evaluate_cv(self,Ytr, Utr, y_lag, u_lag, d=0,
+    # deprecated
+    def evaluate_cv(self, Ytr, Utr, y_lag, u_lag, d=0,
                     model_name="poly_ridge"):
 
         # Construire la matrice de features complète
@@ -488,12 +489,11 @@ class model_pilot:
                 X_ts = np.column_stack([np.ones(len(X_ts)), X_ts])
                 X_ts = self.model_transform.transform(X_ts)
 
-
                 cv_y1 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 0])
                 cv_y2 = Ridge(alpha, fit_intercept=False).fit(X_tr, Y_tr[:, 1])
 
             elif model == "random_forest":
-                cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0]) #certes c'est pas une transformation
+                cv_y1 = self.model_transform.fit(X_tr, Y_tr[:, 0])  # certes c'est pas une transformation
                 cv_y2 = self.model_transform.fit(X_tr, Y_tr[:, 1])
 
             elif model in ("rbf", "spline", "poly"):
@@ -517,56 +517,61 @@ class model_pilot:
 
         return np.mean(results), np.var(results)
 
+
 # Adaptation de la methode pour le pipeline sklearn
-def multistep_ahead_improved(Uts,y_lag,u_lag,dt,Ytr, model):
+def multistep_ahead_improved(Uts, y_lag, u_lag, dt, Ytr, model):
     Uts = np.asarray(Uts)
     Ytr = np.asarray(Ytr)
     n_obs = Uts.shape[0]
     n_outputs = Ytr.shape[1] if Ytr.ndim > 1 else 1
-    predictions  = np.zeros((n_obs, n_outputs))
+    predictions = np.zeros((n_obs, n_outputs))
     # j'en ai trop marre, j'ai fait ca n'importe commun, je sais plus quoi est quoi list? int?
     y_lag = int(max(y_lag)) if hasattr(y_lag, '__iter__') else int(y_lag)
     u_lag = int(max(u_lag)) if hasattr(u_lag, '__iter__') else int(u_lag)
-    max_lag = max(y_lag, u_lag) # trop de pb avec les float et des list partout :(
+    max_lag = max(y_lag, u_lag)  # trop de pb avec les float et des list partout :(
 
     recursive_y = np.array(Ytr[:max_lag])  # load historical data (dernieres observations importantes = celle en lags)
-    recursive_u = np.array(Uts[:u_lag]) # decalage au départ
+    recursive_u = np.array(Uts[:u_lag])  # decalage au départ
 
     for t in range(n_obs):
         y_lagged = recursive_y[-y_lag:,]  # va récupere les dernieres valeurs de Ytr
         u_lagged = recursive_u[-u_lag:,]  # decallage entre intut et output
-        regressors = np.concatenate([y_lagged.reshape(-1),u_lagged.reshape(-1)])
-        recursive_pred = model.predict(regressors.reshape(1,-1))[0]
-        recursive_pred = softsign(recursive_pred) # solution de dernier recours
-        np.append(recursive_y,recursive_pred)
-        np.append(recursive_u,Uts[t])
+        regressors = np.concatenate([y_lagged.reshape(-1), u_lagged.reshape(-1)])
+        recursive_pred = model.predict(regressors.reshape(1, -1))[0]
+        recursive_pred = softsign(recursive_pred)  # solution de dernier recours
+
+        recursive_y = np.vstack([recursive_y, recursive_pred])
+        # np.append(recursive_y, recursive_pred)
+        recursive_u = np.append(recursive_u, Uts[t]).reshape(-1, recursive_u.shape[1])
+        # np.append(recursive_u, Uts[t])
         predictions[t] = recursive_pred
 
     return predictions
 
 
 # Adaptation de la methode pour le pipeline sklearn
-def multistep_ahead_nn(Uts,y_lag,u_lag,dt,Ytr, model):
-    Uts  = np.asarray(Uts)
-    Ytr  = np.asarray(Ytr)
-    n_obs      = Uts.shape[0]
-    lag        = Uts.shape[1]
-    n_outputs  = Ytr.shape[-1] if Ytr.ndim > 1 else 1
+def multistep_ahead_nn(Uts, y_lag, u_lag, dt, Ytr, model):
+    Uts = np.asarray(Uts)
+    Ytr = np.asarray(Ytr)
+    n_obs = Uts.shape[0]
+    lag = Uts.shape[1]
+    n_outputs = Ytr.shape[-1] if Ytr.ndim > 1 else 1
     n_features = Uts.shape[-1]
-    n_ts     = n_features - n_outputs
+    n_ts = n_features - n_outputs
     rw = Uts[:1].copy()
-    predictions    = np.zeros((n_obs, n_outputs))
+    predictions = np.zeros((n_obs, n_outputs))
 
     for t in range(n_obs):
-        x      = rw[:, -lag:, :]
+        x = rw[:, -lag:, :]
         y_pred = model.predict(x)[0]
         predictions[t] = y_pred
-        next_y = y_pred.reshape(1, 1, -1) # j'aurais jamais du faire ce gru, j'aurais du garder le mlp (tout ça pour une performance a peine meilleure)
-        if n_ts > 0: # je perds une valeur a cause de la mise en série temporelle, plus le temps de corriger tout ça
-            next_u   = Uts[t, -1, n_outputs:].reshape(1, 1, n_ts)
+        next_y = y_pred.reshape(1, 1,
+                                -1)  # j'aurais jamais du faire ce gru, j'aurais du garder le mlp (tout ça pour une performance a peine meilleure)
+        if n_ts > 0:  # je perds une valeur a cause de la mise en série temporelle, plus le temps de corriger tout ça
+            next_u = Uts[t, -1, n_outputs:].reshape(1, 1, n_ts)
             new_step = np.concatenate([next_y, next_u], axis=-1)
         else:
             new_step = next_y
         rw = np.concatenate([rw, new_step], axis=1)
-    #predictions = np.vstack([np.zeros((20,2)), predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème -> solution trouvé
+    # predictions = np.vstack([np.zeros((20,2)), predictions]) # ca c'est vraiment bidouillé, j'ai pas réussi à résoudre mon problème -> solution trouvé
     return predictions

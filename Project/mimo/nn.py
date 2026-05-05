@@ -9,6 +9,7 @@ from torch.utils.data.dataloader import DataLoader
 import torch.optim as optim
 from torch.utils.data.dataset import TensorDataset
 
+
 # NN pipeline
 class torch_pipeline(BaseEstimator, RegressorMixin):
     def __init__(self, model):
@@ -34,7 +35,6 @@ class torch_pipeline(BaseEstimator, RegressorMixin):
         X_train_tensor = torch.tensor(X, dtype=torch.float32)
         y_train_tensor = torch.tensor(y, dtype=torch.float32)
 
-
         train_dataset = TensorDataset(X_train_tensor, y_train_tensor)
         self.train_loader = DataLoader(train_dataset, batch_size=self.batch_size, shuffle=False)
         if X_val is None and y_val is None:
@@ -44,7 +44,7 @@ class torch_pipeline(BaseEstimator, RegressorMixin):
             y_val_tensor = torch.tensor(y_val, dtype=torch.float32)
             val_dataset = TensorDataset(X_val_tensor, y_val_tensor)
             self.val_loader = DataLoader(val_dataset, batch_size=self.batch_size, shuffle=False)
-        
+
         # Globalement le code du TP, je sais pas faire mieux et ca fonctionne
         self.best_val_loss = float('inf')
         self.epochs_no_improve = 0
@@ -61,7 +61,7 @@ class torch_pipeline(BaseEstimator, RegressorMixin):
                 loss.backward()
                 self.optimizer.step()
                 running_train_loss += loss.item()
-            
+
             avg_train_loss = running_train_loss / len(self.train_loader)
             self.train_history.append(avg_train_loss)
 
@@ -119,7 +119,7 @@ class MIMO(nn.Module):
     def __init__(self, input_size, hidden_size=128, output_size=2):
         super().__init__()
 
-        #Gate Reccurent Unit
+        # Gate Reccurent Unit
         self.gru = nn.GRU(
             input_size=input_size,
             hidden_size=hidden_size,
@@ -134,7 +134,7 @@ class MIMO(nn.Module):
         )
 
     def forward(self, x):
-        out, _ = self.gru(x) # damned faut que j'utilise plus souvent cette syntaxe :D
-        out = out[:, -1, :] # n'empeche le slicing de tensor ca reste compliqué à appréhender intuitivement
+        out, _ = self.gru(x)  # damned faut que j'utilise plus souvent cette syntaxe :D
+        out = out[:, -1, :]  # n'empeche le slicing de tensor ca reste compliqué à appréhender intuitivement
 
         return self.minions(out)

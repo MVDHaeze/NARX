@@ -84,7 +84,6 @@ def lag_estimation_ccf_output(Ytr):
 # grid param mais avec delay + donne meilleur combi
 def lag_grid_search(Ytr, Utr, d_values, na_values,
                     nb_values, val_split=0.8):
-
     cutoff = int(len(Ytr) * val_split)
     Ytr_tr = Ytr[:cutoff,]
     Ytr_val = Ytr[cutoff:,]
@@ -105,30 +104,31 @@ def lag_grid_search(Ytr, Utr, d_values, na_values,
 
         # On fit une regression sur chaque output individuellement
         reg_y1 = sm.OLS(Y_tr[:, 0], X_tr).fit()
-        reg_y2 = sm.OLS(Y_tr[:, 1], X_tr).fit() 
+        reg_y2 = sm.OLS(Y_tr[:, 1], X_tr).fit()
 
         pred_y1 = reg_y1.predict(X_vl)
         pred_y2 = reg_y2.predict(X_vl)
 
-        param = sum([d,na,nb])
+        param = sum([d, na, nb])
         y_pred = np.column_stack([pred_y1, pred_y2])
-        aic = get_aic(Y_vl,y_pred,param)
-        rmse, nmse = get_mse(Y_vl,y_pred)
+        aic = get_aic(Y_vl, y_pred, param)
+        rmse, nmse = get_mse(Y_vl, y_pred)
         nmse_mean = (nmse[0] + nmse[1]) / 2
         rmse_mean = (rmse[0] + rmse[1]) / 2
 
         results.append(
-            {"d": d, "na": na, "nb": nb, "nmse_y1": nmse[0],"nmse_y2": nmse[1], "nmse_mean": nmse_mean,
-             "rmse_y1": rmse[0], "rmse_y2": rmse[1], "rmse_mean": rmse_mean,"aic":aic})
+            {"d": d, "na": na, "nb": nb, "nmse_y1": nmse[0], "nmse_y2": nmse[1], "nmse_mean": nmse_mean,
+             "rmse_y1": rmse[0], "rmse_y2": rmse[1], "rmse_mean": rmse_mean, "aic": aic})
 
     df = pd.DataFrame(results)
     return df
+
 
 def time_serialization(x, y, length):
     X_ts, Y_ts = [], []
 
     for i in range(len(x) - length):
-        X_ts.append(x[i:i+length])
-        Y_ts.append(y[i+length])
+        X_ts.append(x[i:i + length])
+        Y_ts.append(y[i + length])
 
     return np.array(X_ts), np.array(Y_ts)

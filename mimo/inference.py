@@ -4,9 +4,9 @@ import numpy as np
 from scipy.signal import correlate
 from itertools import product
 from sklearn.linear_model import LinearRegression
-from Project.mimo.model import get_lagged_matrix
+from mimo.model import get_lagged_matrix
 import statsmodels.api as sm
-from Project.mimo.measures import *
+from mimo.measures import *
 import warnings
 
 

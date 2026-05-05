@@ -1,6 +1,6 @@
 from itertools import product
 import pandas as pd
-from Project.mimo.model import *
+from mimo.model import *
 
 
 def poly_aic_bar(Par, Ytr, Utr):

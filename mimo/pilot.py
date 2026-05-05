@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from Project.mimo.measures import softsign
+from mimo.measures import softsign
 
 
 def get_narx1_data(var=1, split=0.8, n=1000):

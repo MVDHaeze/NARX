@@ -13,16 +13,43 @@ Within the root folder, you can find the two expected deliverables for the proje
 - **report.ipynb** contains a summary of the various tasks performed throughout the project along with some explanation on decisions taken at various steps. To avoid a particularly long report, additional exploration and test conducted during the project are left in their respective notebooks. If needed, we redirect the reader toward those notebooks in case of more information is needed.
 - **submission.npz** is the numpy archive containing our final predictions. 
 
-### Project Architecture (à mettre à jour une fois sur le repo officiel)
-
+### Project Architecture
 ```bash
+│   gru_mimo.pth
+│   README.md
+│   report.ipynb
+│   submission.npz
+│   __init__.py  
+│           
 ├───data
-│   
+│       StudentdataNARX.npz
+│       
 ├───mimo
-│   
+│       config.py
+│       gio_simulation_narx.py
+│       inference.py
+│       measures.py
+│       model.py
+│       nn.py
+│       pilot.py
+│       plot.py
+│       __init__.py
+│           
 ├───notebooks
-│   
+│       gru_mimo.pth
+│       Pilot 1.ipynb
+│       Pilot 2.ipynb
+│       pipeline.ipynb
+│       submission.npz
+│       
+├───pytorch
+│       pilot1.pth
+│       pilot2.pth
+│       rapport_best_model.pth
+│       
 └───references
+        INFO_F422_Project_2025_2026.pdf
+        Machine Learning in Python for Dynamic Process Systems -- Ankur Kumar, Jesus Flores-Cerrillo.pdf
 ```
 
 ### Group Members

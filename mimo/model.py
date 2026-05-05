@@ -9,7 +9,7 @@ from sklearn.linear_model import Ridge
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import TimeSeriesSplit
-from Project.mimo.measures import get_mse, standardize, softsign
+from mimo.measures import get_mse, standardize, softsign
 
 
 def get_lagged_matrix(Y_matrix, U_matrix, y_lag, u_lag, dt=0):

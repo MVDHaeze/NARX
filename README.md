@@ -56,7 +56,6 @@ Within the root folder, you can find the two expected deliverables for the proje
 
 - **[Maxime Vanden Haezevelde](https://github.com/MVDHaeze)** - MA1, Master en statistique *(BA Ingénieur de Gestion 2016)*
 - **Giorgio LICCIARDELLO** - MA1, Master en statistique *(BA Ingénieur de Gestion 2025)*
-- **Troisième membre** - ?
 
 ### References
 
